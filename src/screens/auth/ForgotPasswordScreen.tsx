@@ -10,6 +10,7 @@ import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { empleadoTheme as t } from '../../theme';
 import { authApi } from '../../api/auth';
+import { LinearGradient } from 'expo-linear-gradient';
 
 const schema = z.object({ email: z.string().email('Email inválido') });
 type FormData = z.infer<typeof schema>;
@@ -36,7 +37,7 @@ export default function ForgotPasswordScreen() {
   return (
     <SafeAreaView style={s.safe}>
       <TouchableOpacity onPress={() => navigation.goBack()} style={s.back}>
-        <Text style={[s.backText, { color: t.primary }]}>{'< Volver'}</Text>
+        <Text style={[s.backText, { color: t.cta }]}>{'< Volver'}</Text>
       </TouchableOpacity>
 
       <View style={s.content}>
@@ -77,15 +78,21 @@ export default function ForgotPasswordScreen() {
             </View>
 
             <TouchableOpacity
-              style={[s.btn, { backgroundColor: t.cta }]}
               onPress={handleSubmit(onSubmit)}
               disabled={loading}
               activeOpacity={0.85}
             >
+              <LinearGradient
+                colors={[t.accent, t.primary]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={s.btn}
+              >
               {loading
                 ? <ActivityIndicator color="#fff" />
                 : <Text style={s.btnText}>Enviar link</Text>
               }
+              </LinearGradient>
             </TouchableOpacity>
           </View>
         )}

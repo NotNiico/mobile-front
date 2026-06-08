@@ -121,7 +121,7 @@ export default function LoginScreen() {
               activeOpacity={0.85}
             >
               <LinearGradient
-                colors={[t.accent, t.cta]}
+                colors={[t.accent, t.primary]}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
                 style={s.button}
@@ -137,7 +137,7 @@ export default function LoginScreen() {
               onPress={() => navigation.navigate('ForgotPassword')}
               style={s.forgotBtn}
             >
-              <Text style={[s.forgotText, { color: t.primary }]}>
+              <Text style={[s.forgotText, { color: t.cta }]}>
                 ¿Olvidaste tu contraseña?
               </Text>
             </TouchableOpacity>
