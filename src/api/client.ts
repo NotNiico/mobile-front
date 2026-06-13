@@ -1,7 +1,7 @@
 import axios from 'axios';
 import * as SecureStore from 'expo-secure-store';
 
-const BASE_URL = 'http://localhost:3000/api';
+const BASE_URL = process.env.EXPO_PUBLIC_API_URL
 
 export const STORAGE_KEYS = {
   ACCESS_TOKEN: 'access_token',
@@ -45,7 +45,6 @@ client.interceptors.response.use(
       return Promise.reject(error);
     }
 
-    // No intentar refresh si el request que falló ES el refresh
     if (originalRequest.url?.includes('/auth/refresh')) {
       await clearTokens();
       return Promise.reject(error);
@@ -65,16 +64,19 @@ client.interceptors.response.use(
 
     try {
       const refreshToken = await SecureStore.getItemAsync(STORAGE_KEYS.REFRESH_TOKEN);
+
       if (!refreshToken) {
         await clearTokens();
         return Promise.reject(error);
       }
 
       const { data } = await axios.post(`${BASE_URL}/auth/refresh`, { refreshToken });
+
       await SecureStore.setItemAsync(STORAGE_KEYS.ACCESS_TOKEN, data.token);
       await SecureStore.setItemAsync(STORAGE_KEYS.REFRESH_TOKEN, data.refreshToken);
 
       processQueue(null, data.token);
+
       originalRequest.headers.Authorization = `Bearer ${data.token}`;
       return client(originalRequest);
     } catch (refreshError) {
