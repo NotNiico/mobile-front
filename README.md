@@ -103,6 +103,22 @@ npm start
 
 Esto abre **Expo Dev Tools**; escaneá el QR con la app **Expo Go** para abrir la app en tu teléfono.
 
+### Probar desde un celular físico con Expo Go
+
+Para que la app en el teléfono pueda llegar al backend, ambos tienen que estar en la **misma red WiFi** y el backend debe escuchar en la red local, no solo en `localhost`.
+
+1. **Levantá el backend escuchando en todas las interfaces.** Desde `backend/src/Api`:
+
+   ```powershell
+   dotnet run --urls "http://0.0.0.0:5247"
+   ```
+
+   > Por defecto `dotnet run` escucha solo en `localhost`, y el celular no puede alcanzarlo. `0.0.0.0` lo expone en la red local. El puerto (`5247`) debe coincidir con el de `EXPO_PUBLIC_API_URL`.
+
+2. **Apuntá `EXPO_PUBLIC_API_URL` a la IP local de tu PC** (no `localhost`). Obtené la IP con `ipconfig` (campo *IPv4*), por ejemplo `http://192.168.0.13:5247/api`.
+
+3. **Si no conecta**, revisá que el **firewall de Windows** permita conexiones entrantes al puerto del backend (la primera vez Windows suele preguntar; aceptá redes privadas).
+
 ### Scripts disponibles
 
 | Script | Acción |
