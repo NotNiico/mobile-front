@@ -34,10 +34,12 @@ function buildDates(count: number) {
   return Array.from({ length: count }, (_, i) => {
     const d = new Date(base);
     d.setDate(base.getDate() + i);
+    const dow = d.getDay();
     return {
       iso: dateToStr(d),
       weekday: d.toLocaleDateString('es-AR', { weekday: 'short' }).replace('.', ''),
       day: d.getDate(),
+      weekend: dow === 0 || dow === 6,
     };
   });
 }
@@ -73,7 +75,7 @@ export default function SpaceDetailScreen() {
   const { spaceId } = useRoute<DetailRoute>().params;
 
   const dates = useMemo(() => buildDates(DAYS_AHEAD), []);
-  const [dateStr, setDateStr] = useState(dates[0].iso);
+  const [dateStr, setDateStr] = useState((dates.find((d) => !d.weekend) ?? dates[0]).iso);
   const isToday = dateStr === todayDateStr();
 
   const space = useFetch<Space>(() => spacesApi.detail(spaceId), [spaceId]);
@@ -227,8 +229,10 @@ export default function SpaceDetailScreen() {
                         s.dateChip,
                         { borderColor: theme.border, backgroundColor: theme.card },
                         selected && { backgroundColor: theme.primary, borderColor: theme.primary },
+                        d.weekend && s.dateChipDisabled,
                       ]}
                       onPress={() => handleDatePress(d.iso)}
+                      disabled={d.weekend}
                       activeOpacity={0.8}
                     >
                       <Text style={[s.dateWeekday, { color: selected ? '#fff' : theme.textSecondary }]}>
@@ -360,6 +364,7 @@ const s = StyleSheet.create({
     width: 56, height: 64, borderRadius: 12, borderWidth: 1,
     alignItems: 'center', justifyContent: 'center', gap: 4,
   },
+  dateChipDisabled: { opacity: 0.35 },
   dateWeekday: { fontSize: 12, textTransform: 'capitalize' },
   dateDay: { fontSize: 18, fontWeight: '700' },
 
