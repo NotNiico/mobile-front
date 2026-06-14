@@ -15,19 +15,33 @@ import type { Space, SpaceAvailability } from '../../types/api';
 type DetailRoute = RouteProp<SpacesStackParamList, 'SpaceDetail'>;
 
 const SLOT_HOURS = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19];
+const DAYS_AHEAD = 60; 
 
 function pad(n: number) {
   return String(n).padStart(2, '0');
 }
 
-// Fecha de hoy en formato YYYY-MM-DD (hora local del dispositivo)
-function todayDateStr() {
-  const d = new Date();
+function dateToStr(d: Date) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-// El backend interpreta los datetime sin Z como UTC, por eso construimos
-// las cadenas naive y comparamos las horas ocupadas en UTC.
+function todayDateStr() {
+  return dateToStr(new Date());
+}
+
+function buildDates(count: number) {
+  const base = new Date();
+  return Array.from({ length: count }, (_, i) => {
+    const d = new Date(base);
+    d.setDate(base.getDate() + i);
+    return {
+      iso: dateToStr(d),
+      weekday: d.toLocaleDateString('es-AR', { weekday: 'short' }).replace('.', ''),
+      day: d.getDate(),
+    };
+  });
+}
+
 function naiveDateTime(dateStr: string, hour: number) {
   return `${dateStr}T${pad(hour)}:00:00`;
 }
@@ -45,7 +59,10 @@ export default function SpaceDetailScreen() {
   const navigation = useNavigation<any>();
   const { spaceId } = useRoute<DetailRoute>().params;
 
-  const dateStr = useMemo(todayDateStr, []);
+  const dates = useMemo(() => buildDates(DAYS_AHEAD), []);
+  const [dateStr, setDateStr] = useState(dates[0].iso);
+  const isToday = dateStr === todayDateStr();
+
   const space = useFetch<Space>(() => spacesApi.detail(spaceId), [spaceId]);
   const availability = useFetch<SpaceAvailability>(
     () => spacesApi.availability(spaceId, naiveDateTime(dateStr, 0), naiveDateTime(dateStr, 23) + ':59'),
@@ -57,7 +74,12 @@ export default function SpaceDetailScreen() {
   const [purpose, setPurpose] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  // Horas ocupadas según las reservas existentes (comparadas en UTC)
+  const handleDatePress = (iso: string) => {
+    setDateStr(iso);
+    setSelectedStart(null);
+    setSelectedEnd(null);
+  };
+
   const busyHours = useMemo(() => {
     const set = new Set<number>();
     for (const slot of availability.data?.busySlots ?? []) {
@@ -69,7 +91,7 @@ export default function SpaceDetailScreen() {
   }, [availability.data]);
 
   const isPast = (hour: number) =>
-    new Date(`${naiveDateTime(dateStr, hour)}Z`).getTime() < Date.now();
+    isToday && new Date(`${naiveDateTime(dateStr, hour)}Z`).getTime() < Date.now();
 
   const handleSlotPress = (hour: number) => {
     if (busyHours.has(hour) || isPast(hour)) return;
@@ -170,12 +192,40 @@ export default function SpaceDetailScreen() {
             ))}
           </ScrollView>
 
+          {/* Selector de fecha */}
+          <View style={s.section}>
+            <Text style={s.sectionTitle}>Seleccioná un día</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+              <View style={s.datesRow}>
+                {dates.map((d) => {
+                  const selected = d.iso === dateStr;
+                  return (
+                    <TouchableOpacity
+                      key={d.iso}
+                      style={[
+                        s.dateChip,
+                        { borderColor: theme.border, backgroundColor: theme.card },
+                        selected && { backgroundColor: theme.primary, borderColor: theme.primary },
+                      ]}
+                      onPress={() => handleDatePress(d.iso)}
+                      activeOpacity={0.8}
+                    >
+                      <Text style={[s.dateWeekday, { color: selected ? '#fff' : theme.textSecondary }]}>
+                        {d.weekday}
+                      </Text>
+                      <Text style={[s.dateDay, { color: selected ? '#fff' : theme.text }]}>
+                        {d.day}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </ScrollView>
+          </View>
+
           {/* Selector de horario */}
           <View style={s.section}>
             <Text style={s.sectionTitle}>Seleccioná un horario</Text>
-            <Text style={[s.dateLabel, { color: theme.textSecondary }]}>
-              {new Date().toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' })}
-            </Text>
 
             {availability.loading
               ? <ActivityIndicator color={theme.primary} style={{ alignSelf: 'flex-start' }} />
@@ -282,8 +332,15 @@ const s = StyleSheet.create({
   tagText: { fontSize: 13, fontWeight: '500' },
 
   section: { marginBottom: 24 },
-  sectionTitle: { fontSize: 17, fontWeight: '600', color: '#111827', marginBottom: 8 },
-  dateLabel: { fontSize: 14, marginBottom: 12 },
+  sectionTitle: { fontSize: 17, fontWeight: '600', color: '#111827', marginBottom: 12 },
+
+  datesRow: { flexDirection: 'row', gap: 10 },
+  dateChip: {
+    width: 56, height: 64, borderRadius: 12, borderWidth: 1,
+    alignItems: 'center', justifyContent: 'center', gap: 4,
+  },
+  dateWeekday: { fontSize: 12, textTransform: 'capitalize' },
+  dateDay: { fontSize: 18, fontWeight: '700' },
 
   slotsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   slot: {
