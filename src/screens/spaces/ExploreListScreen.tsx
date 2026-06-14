@@ -23,7 +23,7 @@ function spaceFeatures(sp: Space): string {
   return f.join(' · ') || sp.type;
 }
 
-export default function SpacesListScreen() {
+export default function ExploreListScreen() {
   const theme = useTheme();
   const navigation = useNavigation<Nav>();
   const [activeTab, setActiveTab] = useState<'spaces' | 'resources'>('spaces');
@@ -129,9 +129,11 @@ export default function SpacesListScreen() {
               </TouchableOpacity>
             ))
             : filteredResources.map((r) => (
-              <View
+              <TouchableOpacity
                 key={r.id}
                 style={[s.card, { backgroundColor: theme.card, borderLeftColor: r.isActive ? theme.accent : theme.statusRejected }]}
+                onPress={() => navigation.navigate('ResourceDetail', { resourceId: r.id })}
+                activeOpacity={0.8}
               >
                 <View style={s.cardRow}>
                   <Text style={s.cardName}>{r.name}</Text>
@@ -143,7 +145,7 @@ export default function SpacesListScreen() {
                 </View>
                 <Text style={[s.cardSub, { color: theme.textSecondary }]}>{r.category}</Text>
                 <Text style={[s.cardFeatures, { color: theme.textLight }]}>Cantidad total: {r.quantity}</Text>
-              </View>
+              </TouchableOpacity>
             ))
           }
 

@@ -4,8 +4,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../hooks/useTheme';
 
 import HomeScreen from '../screens/home/HomeScreen';
-import SpacesListScreen from '../screens/spaces/SpacesListScreen';
+import ExploreListScreen from '../screens/spaces/ExploreListScreen';
 import SpaceDetailScreen from '../screens/spaces/SpaceDetailScreen';
+import ResourceDetailScreen from '../screens/spaces/ResourceDetailScreen';
 import MyReservationsScreen from '../screens/reservations/MyReservationsScreen';
 import ReservationDetailScreen from '../screens/reservations/ReservationDetailScreen';
 import ProfileScreen from '../screens/profile/ProfileScreen';
@@ -17,6 +18,7 @@ export type HomeStackParamList = {
 export type SpacesStackParamList = {
   SpacesList: undefined;
   SpaceDetail: { spaceId: number };
+  ResourceDetail: { resourceId: number };
 };
 
 export type ReservationsStackParamList = {
@@ -47,8 +49,9 @@ function HomeNavigator() {
 function SpacesNavigator() {
   return (
     <SpacesStack.Navigator>
-      <SpacesStack.Screen name="SpacesList" component={SpacesListScreen} options={{ headerShown: false }} />
+      <SpacesStack.Screen name="SpacesList" component={ExploreListScreen} options={{ headerShown: false }} />
       <SpacesStack.Screen name="SpaceDetail" component={SpaceDetailScreen} options={{ title: 'Detalle del espacio', headerBackTitle: 'Explorar' }} />
+      <SpacesStack.Screen name="ResourceDetail" component={ResourceDetailScreen} options={{ title: 'Detalle del recurso', headerBackTitle: 'Explorar' }} />
     </SpacesStack.Navigator>
   );
 }
