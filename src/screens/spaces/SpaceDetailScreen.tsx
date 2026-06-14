@@ -1,64 +1,150 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity,
   TextInput, StyleSheet, Alert, ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { useTheme } from '../../hooks/useTheme';
+import { useFetch } from '../../hooks/useFetch';
+import { spacesApi } from '../../api/spaces';
+import { reservationsApi } from '../../api/reservations';
+import { SpacesStackParamList } from '../../navigation/MainTabs';
+import type { Space, SpaceAvailability } from '../../types/api';
 
-// TODO: Mock data del espacio - se reemplazará por API call con el spaceId del param
-const MOCK_SPACE = {
-  id: 1,
-  name: 'Sala de Reuniones A',
-  location: 'Empresa TechCorp · Piso 3',
-  capacity: 8,
-  features: ['8 personas', 'Proyector', 'Sonido'],
-  requiresApproval: true,
-};
+type DetailRoute = RouteProp<SpacesStackParamList, 'SpaceDetail'>;
 
-const TIME_SLOTS = ['09:00', '10:00', '11:00', '14:00', '15:00', '16:00'];
+const SLOT_HOURS = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19];
+
+function pad(n: number) {
+  return String(n).padStart(2, '0');
+}
+
+// Fecha de hoy en formato YYYY-MM-DD (hora local del dispositivo)
+function todayDateStr() {
+  const d = new Date();
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+// El backend interpreta los datetime sin Z como UTC, por eso construimos
+// las cadenas naive y comparamos las horas ocupadas en UTC.
+function naiveDateTime(dateStr: string, hour: number) {
+  return `${dateStr}T${pad(hour)}:00:00`;
+}
+
+function spaceFeatures(sp: Space): string[] {
+  const f = [`${sp.capacity} persona${sp.capacity !== 1 ? 's' : ''}`];
+  if (sp.hasProjector) f.push('Proyector');
+  if (sp.hasSound) f.push('Sonido');
+  if (sp.isCoworking) f.push('Coworking');
+  return f;
+}
 
 export default function SpaceDetailScreen() {
   const theme = useTheme();
-  const navigation = useNavigation();
+  const navigation = useNavigation<any>();
+  const { spaceId } = useRoute<DetailRoute>().params;
 
-  const [selectedStart, setSelectedStart] = useState<string | null>(null);
-  const [selectedEnd, setSelectedEnd] = useState<string | null>(null);
+  const dateStr = useMemo(todayDateStr, []);
+  const space = useFetch<Space>(() => spacesApi.detail(spaceId), [spaceId]);
+  const availability = useFetch<SpaceAvailability>(
+    () => spacesApi.availability(spaceId, naiveDateTime(dateStr, 0), naiveDateTime(dateStr, 23) + ':59'),
+    [spaceId, dateStr],
+  );
+
+  const [selectedStart, setSelectedStart] = useState<number | null>(null);
+  const [selectedEnd, setSelectedEnd] = useState<number | null>(null);
   const [purpose, setPurpose] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleSlotPress = (time: string) => {
-    if (!selectedStart) {
-      setSelectedStart(time);
-    } else if (!selectedEnd && time > selectedStart) {
-      setSelectedEnd(time);
-    } else {
-      setSelectedStart(time);
+  // Horas ocupadas según las reservas existentes (comparadas en UTC)
+  const busyHours = useMemo(() => {
+    const set = new Set<number>();
+    for (const slot of availability.data?.busySlots ?? []) {
+      const start = new Date(slot.startTime).getUTCHours();
+      const end = new Date(slot.endTime).getUTCHours();
+      for (let h = start; h < end; h++) set.add(h);
+    }
+    return set;
+  }, [availability.data]);
+
+  const isPast = (hour: number) =>
+    new Date(`${naiveDateTime(dateStr, hour)}Z`).getTime() < Date.now();
+
+  const handleSlotPress = (hour: number) => {
+    if (busyHours.has(hour) || isPast(hour)) return;
+    if (selectedStart === null || (selectedEnd !== null)) {
+      setSelectedStart(hour);
       setSelectedEnd(null);
+    } else if (hour > selectedStart) {
+      setSelectedEnd(hour);
+    } else {
+      setSelectedStart(hour);
     }
   };
 
-  const isSlotSelected = (time: string) =>
-    time === selectedStart || time === selectedEnd;
+  const isSelected = (hour: number) =>
+    hour === selectedStart || hour === selectedEnd ||
+    (selectedStart !== null && selectedEnd !== null && hour > selectedStart && hour < selectedEnd);
 
   const handleReserve = async () => {
-    if (!selectedStart || !selectedEnd) {
+    if (selectedStart === null || selectedEnd === null) {
       Alert.alert('Seleccioná un horario', 'Elegí un horario de inicio y uno de fin.');
       return;
     }
-    setLoading(true);
-    // TODO: llamar reservationsApi.create()
-    await new Promise((r) => setTimeout(r, 800)); // simular llamada
-    setLoading(false);
-    Alert.alert(
-      MOCK_SPACE.requiresApproval ? 'Reserva enviada' : 'Reserva confirmada',
-      MOCK_SPACE.requiresApproval
-        ? 'Tu reserva quedó pendiente de aprobación del administrador.'
-        : 'Tu reserva fue confirmada.',
-      [{ text: 'Ver mis reservas', onPress: () => navigation.goBack() }]
-    );
+    setSubmitting(true);
+    try {
+      const { data } = await reservationsApi.create({
+        type: 1,
+        targetId: spaceId,
+        startTime: naiveDateTime(dateStr, selectedStart),
+        endTime: naiveDateTime(dateStr, selectedEnd),
+        purpose: purpose.trim(),
+        quantity: null,
+      });
+      const confirmed = data.status === 'Confirmed';
+      Alert.alert(
+        confirmed ? 'Reserva confirmada' : 'Reserva enviada',
+        confirmed
+          ? 'Tu reserva fue confirmada.'
+          : 'Tu reserva quedó pendiente de aprobación del administrador.',
+        [{
+          text: 'Ver mis reservas',
+          onPress: () => navigation.navigate('ReservationsTab', {
+            screen: 'ReservationDetail',
+            params: { reservationId: data.id },
+          }),
+        }],
+      );
+    } catch (e: any) {
+      Alert.alert('No se pudo reservar', e?.response?.data?.message ?? 'Intentá de nuevo.');
+    } finally {
+      setSubmitting(false);
+    }
   };
+
+  if (space.loading && !space.data) {
+    return (
+      <SafeAreaView style={[s.safe, s.centerAll, { backgroundColor: theme.background }]}>
+        <ActivityIndicator color={theme.primary} />
+      </SafeAreaView>
+    );
+  }
+
+  if (space.error || !space.data) {
+    return (
+      <SafeAreaView style={[s.safe, s.centerAll, { backgroundColor: theme.background }]}>
+        <Text style={[s.errorText, { color: theme.statusRejected }]}>
+          {space.error ?? 'No se encontró el espacio.'}
+        </Text>
+        <TouchableOpacity onPress={space.refetch}>
+          <Text style={[s.retry, { color: theme.primary }]}>Reintentar</Text>
+        </TouchableOpacity>
+      </SafeAreaView>
+    );
+  }
+
+  const sp = space.data;
 
   return (
     <SafeAreaView style={[s.safe, { backgroundColor: theme.background }]} edges={['bottom']}>
@@ -70,12 +156,14 @@ export default function SpaceDetailScreen() {
 
         <View style={s.content}>
           {/* Info del espacio */}
-          <Text style={s.spaceName}>{MOCK_SPACE.name}</Text>
-          <Text style={[s.location, { color: theme.textSecondary }]}>{MOCK_SPACE.location}</Text>
+          <Text style={s.spaceName}>{sp.name}</Text>
+          <Text style={[s.location, { color: theme.textSecondary }]}>
+            {sp.type}{sp.description ? ` · ${sp.description}` : ''}
+          </Text>
 
           {/* Tags de características */}
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.tagsScroll}>
-            {MOCK_SPACE.features.map((f) => (
+            {spaceFeatures(sp).map((f) => (
               <View key={f} style={[s.tag, { backgroundColor: theme.primary + '14', borderColor: theme.primary + '30' }]}>
                 <Text style={[s.tagText, { color: theme.primaryDark }]}>{f}</Text>
               </View>
@@ -89,24 +177,39 @@ export default function SpaceDetailScreen() {
               {new Date().toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' })}
             </Text>
 
-            <View style={s.slotsGrid}>
-              {TIME_SLOTS.map((t) => (
-                <TouchableOpacity
-                  key={t}
-                  style={[
-                    s.slot,
-                    { borderColor: theme.border, backgroundColor: theme.card },
-                    isSlotSelected(t) && { backgroundColor: theme.primary, borderColor: theme.primary },
-                  ]}
-                  onPress={() => handleSlotPress(t)}
-                  activeOpacity={0.8}
-                >
-                  <Text style={[s.slotText, isSlotSelected(t) && { color: '#fff', fontWeight: '600' }]}>
-                    {t}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
+            {availability.loading
+              ? <ActivityIndicator color={theme.primary} style={{ alignSelf: 'flex-start' }} />
+              : (
+                <View style={s.slotsGrid}>
+                  {SLOT_HOURS.map((h) => {
+                    const disabled = busyHours.has(h) || isPast(h);
+                    const selected = isSelected(h);
+                    return (
+                      <TouchableOpacity
+                        key={h}
+                        style={[
+                          s.slot,
+                          { borderColor: theme.border, backgroundColor: theme.card },
+                          selected && { backgroundColor: theme.primary, borderColor: theme.primary },
+                          disabled && { backgroundColor: theme.border, opacity: 0.5 },
+                        ]}
+                        onPress={() => handleSlotPress(h)}
+                        disabled={disabled}
+                        activeOpacity={0.8}
+                      >
+                        <Text style={[
+                          s.slotText,
+                          selected && { color: '#fff', fontWeight: '600' },
+                          disabled && { textDecorationLine: 'line-through' },
+                        ]}>
+                          {pad(h)}:00
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              )
+            }
           </View>
 
           {/* Motivo */}
@@ -125,7 +228,7 @@ export default function SpaceDetailScreen() {
           </View>
 
           {/* Disclaimer si requiere aprobación */}
-          {MOCK_SPACE.requiresApproval && (
+          {sp.requiresApproval && (
             <Text style={[s.disclaimer, { color: theme.textLight }]}>
               Sujeto a aprobación del administrador
             </Text>
@@ -136,16 +239,16 @@ export default function SpaceDetailScreen() {
       {/* Botón fijo en el fondo */}
       <View style={[s.footer, { backgroundColor: theme.background, borderTopColor: theme.border }]}>
         <TouchableOpacity
-          style={[s.reserveBtn, { backgroundColor: theme.cta }, (!selectedStart || !selectedEnd) && { opacity: 0.5 }]}
+          style={[s.reserveBtn, { backgroundColor: theme.cta }, (selectedStart === null || selectedEnd === null) && { opacity: 0.5 }]}
           onPress={handleReserve}
-          disabled={loading || !selectedStart || !selectedEnd}
+          disabled={submitting || selectedStart === null || selectedEnd === null}
           activeOpacity={0.85}
         >
-          {loading
+          {submitting
             ? <ActivityIndicator color="#fff" />
             : <Text style={s.reserveBtnText}>
-                {selectedStart && selectedEnd
-                  ? `Reservar · ${selectedStart} - ${selectedEnd}`
+                {selectedStart !== null && selectedEnd !== null
+                  ? `Reservar · ${pad(selectedStart)}:00 - ${pad(selectedEnd)}:00`
                   : 'Seleccioná inicio y fin'
                 }
               </Text>
@@ -158,6 +261,10 @@ export default function SpaceDetailScreen() {
 
 const s = StyleSheet.create({
   safe: { flex: 1 },
+  centerAll: { justifyContent: 'center', alignItems: 'center', gap: 12 },
+  errorText: { fontSize: 15, textAlign: 'center', paddingHorizontal: 24 },
+  retry: { fontSize: 15, fontWeight: '600' },
+
   imagePlaceholder: {
     height: 180, alignItems: 'center', justifyContent: 'center',
   },

@@ -1,9 +1,19 @@
-import { useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
+import { useMemo, useState } from 'react';
+import {
+  View, Text, ScrollView, TouchableOpacity, StyleSheet,
+  ActivityIndicator, RefreshControl, Alert,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTheme } from '../../hooks/useTheme';
-import { ReservationStatus } from '../../types/api';
+import { useFetchOnFocus } from '../../hooks/useFetch';
+import { reservationsApi } from '../../api/reservations';
+import { formatRange } from '../../utils/dates';
+import { ReservationsStackParamList } from '../../navigation/MainTabs';
+import type { PaginatedReservations, Reservation, ReservationStatus } from '../../types/api';
 
+type Nav = NativeStackNavigationProp<ReservationsStackParamList>;
 type Tab = 'upcoming' | 'history';
 
 const STATUS_LABELS: Record<ReservationStatus, string> = {
@@ -13,43 +23,30 @@ const STATUS_LABELS: Record<ReservationStatus, string> = {
   Cancelled: 'Cancelada',
 };
 
-// Mock data - se reemplazará con API
-const MOCK_UPCOMING = [
-  {
-    id: 1, type: 'Space' as const, targetName: 'Sala de Reuniones A',
-    location: 'TechCorp · Piso 3', time: 'Hoy · 14:00 - 16:00',
-    status: 'Confirmed' as ReservationStatus,
-  },
-  {
-    id: 2, type: 'Resource' as const, targetName: 'Proyector HP Elite',
-    location: 'Recursos · Cantidad: 1', time: 'Mañana · 09:00 - 11:00',
-    status: 'Pending' as ReservationStatus,
-  },
-  {
-    id: 3, type: 'Space' as const, targetName: 'Oficina Privada B',
-    location: 'TechCorp · Piso 2', time: 'Vie 23 · 10:00 - 13:00',
-    status: 'Confirmed' as ReservationStatus,
-  },
-];
-
-const MOCK_HISTORY = [
-  {
-    id: 4, type: 'Space' as const, targetName: 'Escritorio Coworking 3',
-    location: 'SpaceHub · Planta Baja', time: 'Sab 24 · 08:00 - 17:00',
-    status: 'Confirmed' as ReservationStatus,
-  },
-  {
-    id: 5, type: 'Space' as const, targetName: 'Sala de Reuniones B',
-    location: 'TechCorp · Piso 1', time: 'Lun 18 · 15:00 - 16:00',
-    status: 'Cancelled' as ReservationStatus,
-  },
-];
+// Una reserva es "próxima" si sigue vigente (no cancelada/rechazada) y no terminó.
+function isUpcoming(r: Reservation): boolean {
+  const active = r.status === 'Pending' || r.status === 'Confirmed';
+  return active && new Date(r.endTime).getTime() >= Date.now();
+}
 
 export default function MyReservationsScreen() {
   const theme = useTheme();
+  const navigation = useNavigation<Nav>();
   const [activeTab, setActiveTab] = useState<Tab>('upcoming');
 
-  const items = activeTab === 'upcoming' ? MOCK_UPCOMING : MOCK_HISTORY;
+  const { data, loading, error, refetch } = useFetchOnFocus<PaginatedReservations>(
+    () => reservationsApi.list({ pageSize: 100 }),
+    [],
+  );
+
+  const { upcoming, history } = useMemo(() => {
+    const items = data?.items ?? [];
+    const up = items.filter(isUpcoming).sort((a, b) => +new Date(a.startTime) - +new Date(b.startTime));
+    const hist = items.filter((r) => !isUpcoming(r)).sort((a, b) => +new Date(b.startTime) - +new Date(a.startTime));
+    return { upcoming: up, history: hist };
+  }, [data]);
+
+  const items = activeTab === 'upcoming' ? upcoming : history;
 
   function statusColor(status: ReservationStatus) {
     const map: Record<ReservationStatus, string> = {
@@ -60,6 +57,24 @@ export default function MyReservationsScreen() {
     };
     return map[status];
   }
+
+  const handleCancel = (r: Reservation) => {
+    Alert.alert('Cancelar reserva', `¿Querés cancelar la reserva de ${r.targetName}?`, [
+      { text: 'No', style: 'cancel' },
+      {
+        text: 'Sí, cancelar',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await reservationsApi.cancel(r.id);
+            refetch();
+          } catch (e: any) {
+            Alert.alert('Error', e?.response?.data?.message ?? 'No se pudo cancelar.');
+          }
+        },
+      },
+    ]);
+  };
 
   return (
     <SafeAreaView style={[s.safe, { backgroundColor: theme.background }]}>
@@ -89,39 +104,72 @@ export default function MyReservationsScreen() {
         </View>
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={false} onRefresh={refetch} tintColor={theme.primary} />}
+      >
+        {loading && !data && (
+          <View style={s.center}><ActivityIndicator color={theme.primary} /></View>
+        )}
+        {error && !loading && (
+          <View style={s.center}>
+            <Text style={[s.stateText, { color: theme.statusRejected }]}>{error}</Text>
+            <TouchableOpacity onPress={refetch}>
+              <Text style={[s.retry, { color: theme.primary }]}>Reintentar</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
         <View style={[s.ph, { gap: 12 }]}>
           {items.map((r) => (
-            <View
+            <TouchableOpacity
               key={r.id}
               style={[s.card, { backgroundColor: theme.card, borderLeftColor: statusColor(r.status) }]}
+              onPress={() => navigation.navigate('ReservationDetail', { reservationId: r.id })}
+              activeOpacity={0.85}
             >
               <View style={s.cardTop}>
                 <View style={s.cardLeft}>
                   <Text style={s.cardName}>{r.targetName}</Text>
-                  <Text style={[s.cardSub, { color: theme.textSecondary }]}>{r.location}</Text>
-                  <Text style={[s.cardTime, { color: theme.textSecondary }]}>{r.time}</Text>
+                  <Text style={[s.cardSub, { color: theme.textSecondary }]}>
+                    {r.type === 'Space' ? 'Espacio' : `Recurso · Cantidad: ${r.quantity ?? 1}`}
+                  </Text>
+                  <Text style={[s.cardTime, { color: theme.textSecondary }]}>
+                    {formatRange(r.startTime, r.endTime)}
+                  </Text>
                 </View>
                 <Text style={[s.cardStatus, { color: statusColor(r.status) }]}>
                   {STATUS_LABELS[r.status]}
                 </Text>
               </View>
 
-              {r.status === 'Confirmed' && (
-                <TouchableOpacity
-                  style={[s.qrBtn, { borderColor: theme.primary }]}
-                  activeOpacity={0.8}
-                >
-                  <Text style={[s.qrBtnText, { color: theme.primary }]}>Ver QR {'>'}</Text>
-                </TouchableOpacity>
+              {activeTab === 'upcoming' && (
+                <View style={s.actions}>
+                  {r.status === 'Confirmed' && (
+                    <TouchableOpacity
+                      style={[s.qrBtn, { borderColor: theme.primary }]}
+                      onPress={() => navigation.navigate('ReservationDetail', { reservationId: r.id })}
+                      activeOpacity={0.8}
+                    >
+                      <Text style={[s.qrBtnText, { color: theme.primary }]}>Ver QR {'>'}</Text>
+                    </TouchableOpacity>
+                  )}
+                  <TouchableOpacity
+                    style={[s.qrBtn, { borderColor: theme.statusRejected }]}
+                    onPress={() => handleCancel(r)}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={[s.qrBtnText, { color: theme.statusRejected }]}>Cancelar</Text>
+                  </TouchableOpacity>
+                </View>
               )}
-            </View>
+            </TouchableOpacity>
           ))}
 
-          {items.length === 0 && (
+          {!loading && !error && items.length === 0 && (
             <View style={s.empty}>
               <Text style={[s.emptyText, { color: theme.textSecondary }]}>
-                No hay reservas en esta sección.
+                {activeTab === 'upcoming' ? 'No tenés reservas próximas.' : 'No hay reservas en tu historial.'}
               </Text>
             </View>
           )}
@@ -145,6 +193,10 @@ const s = StyleSheet.create({
   toggleTab: { flex: 1, paddingVertical: 8, borderRadius: 8, alignItems: 'center' },
   toggleText: { fontSize: 15 },
 
+  center: { paddingVertical: 40, alignItems: 'center', gap: 8 },
+  stateText: { fontSize: 15, textAlign: 'center', paddingHorizontal: 24 },
+  retry: { fontSize: 15, fontWeight: '600' },
+
   card: {
     borderRadius: 14, padding: 16, borderLeftWidth: 4, gap: 10,
     shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 6,
@@ -157,6 +209,7 @@ const s = StyleSheet.create({
   cardTime: { fontSize: 13 },
   cardStatus: { fontSize: 12, fontWeight: '700' },
 
+  actions: { flexDirection: 'row', gap: 8 },
   qrBtn: {
     borderWidth: 1, borderRadius: 20, paddingHorizontal: 14,
     paddingVertical: 6, alignSelf: 'flex-start',
