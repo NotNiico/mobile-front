@@ -42,8 +42,21 @@ function buildDates(count: number) {
   });
 }
 
-function naiveDateTime(dateStr: string, hour: number) {
-  return `${dateStr}T${pad(hour)}:00:00`;
+// El usuario elige horas en su zona local. El backend espera el datetime sin Z
+// e interpreta ese valor como UTC, así que convertimos local -> UTC antes de enviar.
+// Ej: 17:00 local (UTC-3) -> "...T20:00:00".
+function toServerTime(dateStr: string, hour: number): string {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  return new Date(y, m - 1, d, hour, 0, 0).toISOString().slice(0, 19);
+}
+
+// Rango UTC que cubre todo el día local seleccionado (para consultar disponibilidad).
+function dayRangeServer(dateStr: string): { from: string; to: string } {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  return {
+    from: new Date(y, m - 1, d, 0, 0, 0).toISOString().slice(0, 19),
+    to: new Date(y, m - 1, d + 1, 0, 0, 0).toISOString().slice(0, 19),
+  };
 }
 
 function spaceFeatures(sp: Space): string[] {
@@ -65,7 +78,10 @@ export default function SpaceDetailScreen() {
 
   const space = useFetch<Space>(() => spacesApi.detail(spaceId), [spaceId]);
   const availability = useFetch<SpaceAvailability>(
-    () => spacesApi.availability(spaceId, naiveDateTime(dateStr, 0), naiveDateTime(dateStr, 23) + ':59'),
+    () => {
+      const { from, to } = dayRangeServer(dateStr);
+      return spacesApi.availability(spaceId, from, to);
+    },
     [spaceId, dateStr],
   );
 
@@ -83,15 +99,20 @@ export default function SpaceDetailScreen() {
   const busyHours = useMemo(() => {
     const set = new Set<number>();
     for (const slot of availability.data?.busySlots ?? []) {
-      const start = new Date(slot.startTime).getUTCHours();
-      const end = new Date(slot.endTime).getUTCHours();
-      for (let h = start; h < end; h++) set.add(h);
+      const start = new Date(slot.startTime);
+      const end = new Date(slot.endTime);
+      // Si la reserva termina pasado en punto (ej: 11:30), ocupar también esa hora
+      const endHour = end.getMinutes() > 0 ? end.getHours() + 1 : end.getHours();
+      for (let h = start.getHours(); h < endHour; h++) set.add(h);
     }
     return set;
   }, [availability.data]);
 
-  const isPast = (hour: number) =>
-    isToday && new Date(`${naiveDateTime(dateStr, hour)}Z`).getTime() < Date.now();
+  const isPast = (hour: number) => {
+    if (!isToday) return false;
+    const [y, m, d] = dateStr.split('-').map(Number);
+    return new Date(y, m - 1, d, hour, 0, 0).getTime() < Date.now();
+  };
 
   const handleSlotPress = (hour: number) => {
     if (busyHours.has(hour) || isPast(hour)) return;
@@ -119,8 +140,8 @@ export default function SpaceDetailScreen() {
       const { data } = await reservationsApi.create({
         type: 1,
         targetId: spaceId,
-        startTime: naiveDateTime(dateStr, selectedStart),
-        endTime: naiveDateTime(dateStr, selectedEnd),
+        startTime: toServerTime(dateStr, selectedStart),
+        endTime: toServerTime(dateStr, selectedEnd),
         purpose: purpose.trim(),
         quantity: null,
       });
