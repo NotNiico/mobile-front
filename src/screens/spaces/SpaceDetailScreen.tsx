@@ -9,6 +9,7 @@ import { useTheme } from '../../hooks/useTheme';
 import { useFetch } from '../../hooks/useFetch';
 import { spacesApi } from '../../api/spaces';
 import { reservationsApi } from '../../api/reservations';
+import { common } from '../../theme/commonStyles';
 import { SpacesStackParamList } from '../../navigation/MainTabs';
 import type { Space, SpaceAvailability } from '../../types/api';
 
@@ -170,7 +171,7 @@ export default function SpaceDetailScreen() {
 
   if (space.loading && !space.data) {
     return (
-      <SafeAreaView style={[s.safe, s.centerAll, { backgroundColor: theme.background }]}>
+      <SafeAreaView style={[common.centerAll, { backgroundColor: theme.background }]}>
         <ActivityIndicator color={theme.primary} />
       </SafeAreaView>
     );
@@ -178,12 +179,12 @@ export default function SpaceDetailScreen() {
 
   if (space.error || !space.data) {
     return (
-      <SafeAreaView style={[s.safe, s.centerAll, { backgroundColor: theme.background }]}>
-        <Text style={[s.errorText, { color: theme.statusRejected }]}>
+      <SafeAreaView style={[common.centerAll, { backgroundColor: theme.background }]}>
+        <Text style={[common.stateText, { color: theme.statusRejected }]}>
           {space.error ?? 'No se encontró el espacio.'}
         </Text>
         <TouchableOpacity onPress={space.refetch}>
-          <Text style={[s.retry, { color: theme.primary }]}>Reintentar</Text>
+          <Text style={[common.retry, { color: theme.primary }]}>Reintentar</Text>
         </TouchableOpacity>
       </SafeAreaView>
     );
@@ -192,7 +193,7 @@ export default function SpaceDetailScreen() {
   const sp = space.data;
 
   return (
-    <SafeAreaView style={[s.safe, { backgroundColor: theme.background }]} edges={['bottom']}>
+    <SafeAreaView style={[common.safe, { backgroundColor: theme.background }]} edges={['bottom']}>
       <ScrollView showsVerticalScrollIndicator={false}>
         {/* Imagen placeholder */}
         <View style={[s.imagePlaceholder, { backgroundColor: theme.primary + '20' }]}>
@@ -217,7 +218,7 @@ export default function SpaceDetailScreen() {
 
           {/* Selector de fecha */}
           <View style={s.section}>
-            <Text style={s.sectionTitle}>Seleccioná un día</Text>
+            <Text style={common.sectionTitle}>Seleccioná un día</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false}>
               <View style={s.datesRow}>
                 {dates.map((d) => {
@@ -250,7 +251,7 @@ export default function SpaceDetailScreen() {
 
           {/* Selector de horario */}
           <View style={s.section}>
-            <Text style={s.sectionTitle}>Seleccioná un horario</Text>
+            <Text style={common.sectionTitle}>Seleccioná un horario</Text>
 
             {availability.loading
               ? <ActivityIndicator color={theme.primary} style={{ alignSelf: 'flex-start' }} />
@@ -289,7 +290,7 @@ export default function SpaceDetailScreen() {
 
           {/* Motivo */}
           <View style={s.section}>
-            <Text style={s.sectionTitle}>Motivo (opcional)</Text>
+            <Text style={common.sectionTitle}>Motivo (opcional)</Text>
             <TextInput
               style={[s.textarea, { borderColor: theme.border, color: theme.text }]}
               placeholder="Ej: Reunión de equipo..."
@@ -335,11 +336,6 @@ export default function SpaceDetailScreen() {
 }
 
 const s = StyleSheet.create({
-  safe: { flex: 1 },
-  centerAll: { justifyContent: 'center', alignItems: 'center', gap: 12 },
-  errorText: { fontSize: 15, textAlign: 'center', paddingHorizontal: 24 },
-  retry: { fontSize: 15, fontWeight: '600' },
-
   imagePlaceholder: {
     height: 180, alignItems: 'center', justifyContent: 'center',
   },
@@ -357,7 +353,6 @@ const s = StyleSheet.create({
   tagText: { fontSize: 13, fontWeight: '500' },
 
   section: { marginBottom: 24 },
-  sectionTitle: { fontSize: 17, fontWeight: '600', color: '#111827', marginBottom: 12 },
 
   datesRow: { flexDirection: 'row', gap: 10 },
   dateChip: {

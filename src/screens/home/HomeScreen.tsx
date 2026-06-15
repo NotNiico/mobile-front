@@ -12,31 +12,10 @@ import { reservationsApi } from '../../api/reservations';
 import { spacesApi } from '../../api/spaces';
 import { resourcesApi } from '../../api/resources';
 import { formatRange } from '../../utils/dates';
-import type { PaginatedReservations, Reservation, ReservationStatus, Space, Resource } from '../../types/api';
-
-function statusColor(status: ReservationStatus, theme: ReturnType<typeof useTheme>) {
-  const map: Record<ReservationStatus, string> = {
-    Confirmed: theme.statusConfirmed,
-    Pending: theme.statusPending,
-    Rejected: theme.statusRejected,
-    Cancelled: theme.statusCancelled,
-  };
-  return map[status] ?? theme.textLight;
-}
-
-const STATUS_LABELS: Record<ReservationStatus, string> = {
-  Confirmed: 'Confirmada', Pending: 'Pendiente',
-  Rejected: 'Rechazada', Cancelled: 'Cancelada',
-};
-
-function StatusBadge({ status, theme }: { status: ReservationStatus; theme: ReturnType<typeof useTheme> }) {
-  const color = statusColor(status, theme);
-  return (
-    <View style={[s.badge, { backgroundColor: color + '20' }]}>
-      <Text style={[s.badgeText, { color }]}>{STATUS_LABELS[status]}</Text>
-    </View>
-  );
-}
+import { STATUS_LABELS, statusColor } from '../../utils/reservationStatus';
+import { common } from '../../theme/commonStyles';
+import StatusBadge from '../../components/StatusBadge';
+import type { PaginatedReservations, Reservation, Space, Resource } from '../../types/api';
 
 export default function HomeScreen() {
   const theme = useTheme();
@@ -81,7 +60,7 @@ export default function HomeScreen() {
   const availableResources = (resources.data ?? []).filter((r) => r.isActive).length;
 
   return (
-    <SafeAreaView style={[s.safe, { backgroundColor: theme.background }]}>
+    <SafeAreaView style={[common.safe, { backgroundColor: theme.background }]}>
       <ScrollView
         showsVerticalScrollIndicator={false}
         refreshControl={
@@ -100,13 +79,13 @@ export default function HomeScreen() {
         </View>
 
         {reservations.loading && !reservations.data && (
-          <View style={s.center}><ActivityIndicator color={theme.primary} /></View>
+          <View style={s.centerSm}><ActivityIndicator color={theme.primary} /></View>
         )}
         {reservations.error && !reservations.loading && (
-          <View style={s.center}>
-            <Text style={[s.stateText, { color: theme.statusRejected }]}>{reservations.error}</Text>
+          <View style={s.centerSm}>
+            <Text style={[common.stateText, { color: theme.statusRejected }]}>{reservations.error}</Text>
             <TouchableOpacity onPress={reservations.refetch}>
-              <Text style={[s.retry, { color: theme.primary }]}>Reintentar</Text>
+              <Text style={[common.retry, { color: theme.primary }]}>Reintentar</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -115,7 +94,7 @@ export default function HomeScreen() {
         {active && (
           <View style={s.section}>
             <View style={[s.card, { borderLeftColor: statusColor(active.status, theme) }]}>
-              <StatusBadge status={active.status} theme={theme} />
+              <StatusBadge status={active.status} />
               <Text style={s.cardTitle}>{active.targetName}</Text>
               <Text style={s.cardSub}>{active.purpose || (active.type === 'Space' ? 'Espacio' : 'Recurso')}</Text>
               <View style={s.cardFooter}>
@@ -130,7 +109,7 @@ export default function HomeScreen() {
 
         {/* Acceso rápido */}
         <View style={s.section}>
-          <Text style={s.sectionTitle}>Acceso rápido</Text>
+          <Text style={common.sectionTitle}>Acceso rápido</Text>
           <View style={s.quickRow}>
             <TouchableOpacity
               style={[s.quickCard, { backgroundColor: theme.card }]}
@@ -164,7 +143,7 @@ export default function HomeScreen() {
 
         {/* Próximos */}
         <View style={s.section}>
-          <Text style={s.sectionTitle}>Próximos</Text>
+          <Text style={common.sectionTitle}>Próximos</Text>
           {upcoming.map((r) => (
             <TouchableOpacity
               key={r.id}
@@ -195,7 +174,6 @@ export default function HomeScreen() {
 }
 
 const s = StyleSheet.create({
-  safe: { flex: 1 },
   header: { paddingHorizontal: 24, paddingTop: 24, paddingBottom: 16, gap: 8 },
   greeting: { fontSize: 24, fontWeight: '700', color: '#111827' },
   activeBadge: {
@@ -205,12 +183,9 @@ const s = StyleSheet.create({
   dot: { width: 8, height: 8, borderRadius: 4 },
   activeText: { fontSize: 13, fontWeight: '500' },
 
-  center: { paddingVertical: 24, alignItems: 'center', gap: 8 },
-  stateText: { fontSize: 15, textAlign: 'center', paddingHorizontal: 24 },
-  retry: { fontSize: 15, fontWeight: '600' },
+  centerSm: { paddingVertical: 24, alignItems: 'center', gap: 8 },
 
   section: { paddingHorizontal: 24, marginBottom: 24 },
-  sectionTitle: { fontSize: 17, fontWeight: '600', color: '#111827', marginBottom: 12 },
 
   card: {
     backgroundColor: '#fff', borderRadius: 16, padding: 16,
@@ -226,9 +201,6 @@ const s = StyleSheet.create({
     borderWidth: 1, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 6,
   },
   qrBtnText: { fontSize: 13, fontWeight: '500' },
-
-  badge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 20, alignSelf: 'flex-start' },
-  badgeText: { fontSize: 12, fontWeight: '600' },
 
   quickRow: { flexDirection: 'row', gap: 16 },
   quickCard: {

@@ -11,6 +11,9 @@ import { useTheme } from '../../hooks/useTheme';
 import { useFetchOnFocus } from '../../hooks/useFetch';
 import { spacesApi } from '../../api/spaces';
 import { resourcesApi } from '../../api/resources';
+import { common } from '../../theme/commonStyles';
+import ScreenHeader from '../../components/ScreenHeader';
+import SegmentedToggle from '../../components/SegmentedToggle';
 import type { Space, Resource } from '../../types/api';
 
 type Nav = NativeStackNavigationProp<SpacesStackParamList>;
@@ -42,37 +45,22 @@ export default function ExploreListScreen() {
   const current = activeTab === 'spaces' ? spaces : resources;
 
   return (
-    <SafeAreaView style={[s.safe, { backgroundColor: theme.background }]}>
+    <SafeAreaView style={[common.safe, { backgroundColor: theme.background }]}>
       <ScrollView
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl refreshing={false} onRefresh={current.refetch} tintColor={theme.primary} />
         }
       >
-        {/* Header */}
-        <View style={s.header}>
-          <Text style={s.title}>Explorar</Text>
-        </View>
+        <ScreenHeader title="Explorar" />
 
-        {/* Toggle Espacios / Recursos */}
         <View style={s.ph}>
-          <View style={[s.toggle, { backgroundColor: theme.border }]}>
-            {(['spaces', 'resources'] as const).map((tab) => (
-              <TouchableOpacity
-                key={tab}
-                style={[s.toggleTab, activeTab === tab && { backgroundColor: theme.card }]}
-                onPress={() => setActiveTab(tab)}
-                activeOpacity={0.8}
-              >
-                <Text style={[
-                  s.toggleText,
-                  activeTab === tab ? { color: theme.primary, fontWeight: '600' } : { color: theme.textSecondary },
-                ]}>
-                  {tab === 'spaces' ? 'Espacios' : 'Recursos'}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
+          <SegmentedToggle
+            options={[{ value: 'spaces', label: 'Espacios' }, { value: 'resources', label: 'Recursos' }]}
+            value={activeTab}
+            onChange={setActiveTab}
+            style={s.toggleSpacing}
+          />
 
           {/* Buscador */}
           <View style={[s.searchBar, { backgroundColor: theme.card, borderColor: theme.border }]}>
@@ -89,15 +77,15 @@ export default function ExploreListScreen() {
 
         {/* Estados de carga / error */}
         {current.loading && !current.data && (
-          <View style={s.center}>
+          <View style={common.center}>
             <ActivityIndicator color={theme.primary} />
           </View>
         )}
         {current.error && !current.loading && (
-          <View style={s.center}>
-            <Text style={[s.stateText, { color: theme.statusRejected }]}>{current.error}</Text>
+          <View style={common.center}>
+            <Text style={[common.stateText, { color: theme.statusRejected }]}>{current.error}</Text>
             <TouchableOpacity onPress={current.refetch}>
-              <Text style={[s.retry, { color: theme.primary }]}>Reintentar</Text>
+              <Text style={[common.retry, { color: theme.primary }]}>Reintentar</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -151,8 +139,8 @@ export default function ExploreListScreen() {
 
           {!current.loading && !current.error &&
             (activeTab === 'spaces' ? filteredSpaces : filteredResources).length === 0 && (
-            <View style={s.center}>
-              <Text style={[s.stateText, { color: theme.textSecondary }]}>
+            <View style={common.center}>
+              <Text style={[common.stateText, { color: theme.textSecondary }]}>
                 {search ? 'No hay resultados para tu búsqueda.' : 'No hay nada para mostrar.'}
               </Text>
             </View>
@@ -166,18 +154,8 @@ export default function ExploreListScreen() {
 }
 
 const s = StyleSheet.create({
-  safe: { flex: 1 },
-  header: { paddingHorizontal: 24, paddingTop: 24, paddingBottom: 12 },
-  title: { fontSize: 28, fontWeight: '700', color: '#111827' },
   ph: { paddingHorizontal: 24, marginBottom: 16 },
-
-  toggle: {
-    flexDirection: 'row', borderRadius: 10, padding: 3, marginBottom: 12,
-  },
-  toggleTab: {
-    flex: 1, paddingVertical: 8, borderRadius: 8, alignItems: 'center',
-  },
-  toggleText: { fontSize: 15 },
+  toggleSpacing: { marginBottom: 12 },
 
   searchBar: {
     flexDirection: 'row', alignItems: 'center', gap: 10,
@@ -185,10 +163,6 @@ const s = StyleSheet.create({
     paddingHorizontal: 12, marginBottom: 12,
   },
   searchInput: { flex: 1, fontSize: 15 },
-
-  center: { paddingVertical: 40, alignItems: 'center', gap: 8 },
-  stateText: { fontSize: 15, textAlign: 'center', paddingHorizontal: 24 },
-  retry: { fontSize: 15, fontWeight: '600' },
 
   card: {
     borderRadius: 14, padding: 16, borderLeftWidth: 4, gap: 4,

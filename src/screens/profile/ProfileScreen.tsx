@@ -3,6 +3,8 @@ import { View, Text, TouchableOpacity, StyleSheet, Alert, ScrollView } from 'rea
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuthStore } from '../../store/authStore';
 import { useTheme } from '../../hooks/useTheme';
+import { common } from '../../theme/commonStyles';
+import ScreenHeader from '../../components/ScreenHeader';
 import EditProfileModal from './components/EditProfileModal';
 import ChangePasswordModal from './components/ChangePasswordModal';
 
@@ -53,12 +55,9 @@ export default function ProfileScreen() {
   };
 
   return (
-    <SafeAreaView style={[s.safe, { backgroundColor: theme.background }]}>
+    <SafeAreaView style={[common.safe, { backgroundColor: theme.background }]}>
       <ScrollView showsVerticalScrollIndicator={false}>
-        {/* Header */}
-        <View style={s.header}>
-          <Text style={s.title}>Perfil</Text>
-        </View>
+        <ScreenHeader title="Perfil" style={s.header} />
 
         {/* Avatar */}
         <View style={s.avatarSection}>
@@ -116,9 +115,7 @@ export default function ProfileScreen() {
 }
 
 const s = StyleSheet.create({
-  safe: { flex: 1 },
-  header: { paddingHorizontal: 24, paddingTop: 24, paddingBottom: 8 },
-  title: { fontSize: 28, fontWeight: '700', color: '#111827' },
+  header: { paddingBottom: 8 },
 
   avatarSection: { alignItems: 'center', paddingVertical: 24, gap: 8 },
   avatar: {

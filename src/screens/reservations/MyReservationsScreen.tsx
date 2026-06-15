@@ -10,18 +10,15 @@ import { useTheme } from '../../hooks/useTheme';
 import { useFetchOnFocus } from '../../hooks/useFetch';
 import { reservationsApi } from '../../api/reservations';
 import { formatRange } from '../../utils/dates';
+import { STATUS_LABELS, statusColor } from '../../utils/reservationStatus';
+import { common } from '../../theme/commonStyles';
+import ScreenHeader from '../../components/ScreenHeader';
+import SegmentedToggle from '../../components/SegmentedToggle';
 import { ReservationsStackParamList } from '../../navigation/MainTabs';
-import type { PaginatedReservations, Reservation, ReservationStatus } from '../../types/api';
+import type { PaginatedReservations, Reservation } from '../../types/api';
 
 type Nav = NativeStackNavigationProp<ReservationsStackParamList>;
 type Tab = 'upcoming' | 'history';
-
-const STATUS_LABELS: Record<ReservationStatus, string> = {
-  Confirmed: 'Confirmada',
-  Pending: 'Pendiente',
-  Rejected: 'Rechazada',
-  Cancelled: 'Cancelada',
-};
 
 // Una reserva es "próxima" si sigue vigente (no cancelada/rechazada) y no terminó.
 function isUpcoming(r: Reservation): boolean {
@@ -48,16 +45,6 @@ export default function MyReservationsScreen() {
 
   const items = activeTab === 'upcoming' ? upcoming : history;
 
-  function statusColor(status: ReservationStatus) {
-    const map: Record<ReservationStatus, string> = {
-      Confirmed: theme.statusConfirmed,
-      Pending: theme.statusPending,
-      Rejected: theme.statusRejected,
-      Cancelled: theme.statusCancelled,
-    };
-    return map[status];
-  }
-
   const handleCancel = (r: Reservation) => {
     Alert.alert('Cancelar reserva', `¿Querés cancelar la reserva de ${r.targetName}?`, [
       { text: 'No', style: 'cancel' },
@@ -77,31 +64,15 @@ export default function MyReservationsScreen() {
   };
 
   return (
-    <SafeAreaView style={[s.safe, { backgroundColor: theme.background }]}>
-      {/* Header */}
-      <View style={s.header}>
-        <Text style={s.title}>Mis Reservas</Text>
-      </View>
+    <SafeAreaView style={[common.safe, { backgroundColor: theme.background }]}>
+      <ScreenHeader title="Mis Reservas" />
 
-      {/* Toggle */}
       <View style={s.ph}>
-        <View style={[s.toggle, { backgroundColor: theme.border }]}>
-          {([['upcoming', 'Próximas'], ['history', 'Historial']] as [Tab, string][]).map(([tab, label]) => (
-            <TouchableOpacity
-              key={tab}
-              style={[s.toggleTab, activeTab === tab && { backgroundColor: theme.card }]}
-              onPress={() => setActiveTab(tab)}
-              activeOpacity={0.8}
-            >
-              <Text style={[
-                s.toggleText,
-                activeTab === tab ? { color: theme.primary, fontWeight: '600' } : { color: theme.textSecondary },
-              ]}>
-                {label}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
+        <SegmentedToggle
+          options={[{ value: 'upcoming', label: 'Próximas' }, { value: 'history', label: 'Historial' }]}
+          value={activeTab}
+          onChange={setActiveTab}
+        />
       </View>
 
       <ScrollView
@@ -109,13 +80,13 @@ export default function MyReservationsScreen() {
         refreshControl={<RefreshControl refreshing={false} onRefresh={refetch} tintColor={theme.primary} />}
       >
         {loading && !data && (
-          <View style={s.center}><ActivityIndicator color={theme.primary} /></View>
+          <View style={common.center}><ActivityIndicator color={theme.primary} /></View>
         )}
         {error && !loading && (
-          <View style={s.center}>
-            <Text style={[s.stateText, { color: theme.statusRejected }]}>{error}</Text>
+          <View style={common.center}>
+            <Text style={[common.stateText, { color: theme.statusRejected }]}>{error}</Text>
             <TouchableOpacity onPress={refetch}>
-              <Text style={[s.retry, { color: theme.primary }]}>Reintentar</Text>
+              <Text style={[common.retry, { color: theme.primary }]}>Reintentar</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -124,7 +95,7 @@ export default function MyReservationsScreen() {
           {items.map((r) => (
             <TouchableOpacity
               key={r.id}
-              style={[s.card, { backgroundColor: theme.card, borderLeftColor: statusColor(r.status) }]}
+              style={[s.card, { backgroundColor: theme.card, borderLeftColor: statusColor(r.status, theme) }]}
               onPress={() => navigation.navigate('ReservationDetail', { reservationId: r.id })}
               activeOpacity={0.85}
             >
@@ -138,7 +109,7 @@ export default function MyReservationsScreen() {
                     {formatRange(r.startTime, r.endTime)}
                   </Text>
                 </View>
-                <Text style={[s.cardStatus, { color: statusColor(r.status) }]}>
+                <Text style={[s.cardStatus, { color: statusColor(r.status, theme) }]}>
                   {STATUS_LABELS[r.status]}
                 </Text>
               </View>
@@ -147,19 +118,19 @@ export default function MyReservationsScreen() {
                 <View style={s.actions}>
                   {r.status === 'Confirmed' && (
                     <TouchableOpacity
-                      style={[s.qrBtn, { borderColor: theme.primary }]}
+                      style={[common.pillBtn, s.pillSelf, { borderColor: theme.primary }]}
                       onPress={() => navigation.navigate('ReservationDetail', { reservationId: r.id })}
                       activeOpacity={0.8}
                     >
-                      <Text style={[s.qrBtnText, { color: theme.primary }]}>Ver QR {'>'}</Text>
+                      <Text style={[common.pillBtnText, { color: theme.primary }]}>Ver QR {'>'}</Text>
                     </TouchableOpacity>
                   )}
                   <TouchableOpacity
-                    style={[s.qrBtn, { borderColor: theme.statusRejected }]}
+                    style={[common.pillBtn, s.pillSelf, { borderColor: theme.statusRejected }]}
                     onPress={() => handleCancel(r)}
                     activeOpacity={0.8}
                   >
-                    <Text style={[s.qrBtnText, { color: theme.statusRejected }]}>Cancelar</Text>
+                    <Text style={[common.pillBtnText, { color: theme.statusRejected }]}>Cancelar</Text>
                   </TouchableOpacity>
                 </View>
               )}
@@ -182,20 +153,7 @@ export default function MyReservationsScreen() {
 }
 
 const s = StyleSheet.create({
-  safe: { flex: 1 },
-  header: { paddingHorizontal: 24, paddingTop: 24, paddingBottom: 12 },
-  title: { fontSize: 28, fontWeight: '700', color: '#111827' },
   ph: { paddingHorizontal: 24, marginBottom: 12 },
-
-  toggle: {
-    flexDirection: 'row', borderRadius: 10, padding: 3,
-  },
-  toggleTab: { flex: 1, paddingVertical: 8, borderRadius: 8, alignItems: 'center' },
-  toggleText: { fontSize: 15 },
-
-  center: { paddingVertical: 40, alignItems: 'center', gap: 8 },
-  stateText: { fontSize: 15, textAlign: 'center', paddingHorizontal: 24 },
-  retry: { fontSize: 15, fontWeight: '600' },
 
   card: {
     borderRadius: 14, padding: 16, borderLeftWidth: 4, gap: 10,
@@ -210,11 +168,7 @@ const s = StyleSheet.create({
   cardStatus: { fontSize: 12, fontWeight: '700' },
 
   actions: { flexDirection: 'row', gap: 8 },
-  qrBtn: {
-    borderWidth: 1, borderRadius: 20, paddingHorizontal: 14,
-    paddingVertical: 6, alignSelf: 'flex-start',
-  },
-  qrBtnText: { fontSize: 13, fontWeight: '500' },
+  pillSelf: { alignSelf: 'flex-start' },
 
   empty: { paddingVertical: 48, alignItems: 'center' },
   emptyText: { fontSize: 15 },

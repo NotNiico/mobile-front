@@ -9,6 +9,7 @@ import { useTheme } from '../../hooks/useTheme';
 import { useFetch } from '../../hooks/useFetch';
 import { resourcesApi } from '../../api/resources';
 import { reservationsApi } from '../../api/reservations';
+import { common } from '../../theme/commonStyles';
 import { SpacesStackParamList } from '../../navigation/MainTabs';
 import type { Resource, ResourceAvailability } from '../../types/api';
 
@@ -198,7 +199,7 @@ export default function ResourceDetailScreen() {
 
   if (resource.loading && !resource.data) {
     return (
-      <SafeAreaView style={[s.safe, s.centerAll, { backgroundColor: theme.background }]}>
+      <SafeAreaView style={[common.centerAll, { backgroundColor: theme.background }]}>
         <ActivityIndicator color={theme.accent} />
       </SafeAreaView>
     );
@@ -206,12 +207,12 @@ export default function ResourceDetailScreen() {
 
   if (resource.error || !resource.data) {
     return (
-      <SafeAreaView style={[s.safe, s.centerAll, { backgroundColor: theme.background }]}>
-        <Text style={[s.errorText, { color: theme.statusRejected }]}>
+      <SafeAreaView style={[common.centerAll, { backgroundColor: theme.background }]}>
+        <Text style={[common.stateText, { color: theme.statusRejected }]}>
           {resource.error ?? 'No se encontró el recurso.'}
         </Text>
         <TouchableOpacity onPress={resource.refetch}>
-          <Text style={[s.retry, { color: theme.accent }]}>Reintentar</Text>
+          <Text style={[common.retry, { color: theme.accent }]}>Reintentar</Text>
         </TouchableOpacity>
       </SafeAreaView>
     );
@@ -225,7 +226,7 @@ export default function ResourceDetailScreen() {
     : 'Tocá un día de inicio';
 
   return (
-    <SafeAreaView style={[s.safe, { backgroundColor: theme.background }]} edges={['bottom']}>
+    <SafeAreaView style={[common.safe, { backgroundColor: theme.background }]} edges={['bottom']}>
       <ScrollView showsVerticalScrollIndicator={false}>
         {/* Imagen placeholder */}
         <View style={[s.imagePlaceholder, { backgroundColor: theme.accent + '20' }]}>
@@ -250,7 +251,7 @@ export default function ResourceDetailScreen() {
 
           {/* Selector de cantidad */}
           <View style={s.section}>
-            <Text style={s.sectionTitle}>Cantidad</Text>
+            <Text style={common.sectionTitle}>Cantidad</Text>
             <View style={s.qtyRow}>
               <TouchableOpacity
                 style={[s.qtyBtn, { borderColor: theme.border, backgroundColor: theme.card }, qty <= 1 && s.qtyBtnDisabled]}
@@ -275,7 +276,7 @@ export default function ResourceDetailScreen() {
 
           {/* Selector de días */}
           <View style={s.section}>
-            <Text style={s.sectionTitle}>Seleccioná los días</Text>
+            <Text style={common.sectionTitle}>Seleccioná los días</Text>
             <Text style={[s.rangeLabel, { color: theme.textSecondary }]}>{rangeLabel}</Text>
 
             {availability.loading
@@ -320,7 +321,7 @@ export default function ResourceDetailScreen() {
 
           {/* Motivo */}
           <View style={s.section}>
-            <Text style={s.sectionTitle}>Motivo (opcional)</Text>
+            <Text style={common.sectionTitle}>Motivo (opcional)</Text>
             <TextInput
               style={[s.textarea, { borderColor: theme.border, color: theme.text }]}
               placeholder="Ej: Presentación para clientes..."
@@ -367,11 +368,6 @@ export default function ResourceDetailScreen() {
 }
 
 const s = StyleSheet.create({
-  safe: { flex: 1 },
-  centerAll: { justifyContent: 'center', alignItems: 'center', gap: 12 },
-  errorText: { fontSize: 15, textAlign: 'center', paddingHorizontal: 24 },
-  retry: { fontSize: 15, fontWeight: '600' },
-
   imagePlaceholder: {
     height: 180, alignItems: 'center', justifyContent: 'center',
   },
@@ -389,7 +385,6 @@ const s = StyleSheet.create({
   tagText: { fontSize: 13, fontWeight: '500' },
 
   section: { marginBottom: 24 },
-  sectionTitle: { fontSize: 17, fontWeight: '600', color: '#111827', marginBottom: 12 },
 
   qtyRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   qtyBtn: {
