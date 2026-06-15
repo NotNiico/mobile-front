@@ -1,7 +1,10 @@
+import { useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Alert, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuthStore } from '../../store/authStore';
 import { useTheme } from '../../hooks/useTheme';
+import EditProfileModal from './components/EditProfileModal';
+import ChangePasswordModal from './components/ChangePasswordModal';
 
 const ROLE_LABELS: Record<string, string> = {
   Empleado: 'Empleado',
@@ -30,6 +33,10 @@ export default function ProfileScreen() {
   const theme = useTheme();
   const user = useAuthStore((s) => s.user);
   const logout = useAuthStore((s) => s.logout);
+  const refreshUser = useAuthStore((s) => s.refreshUser);
+
+  const [editOpen, setEditOpen] = useState(false);
+  const [pwdOpen, setPwdOpen] = useState(false);
 
   const initials = user?.fullName
     .split(' ')
@@ -70,8 +77,8 @@ export default function ProfileScreen() {
         {/* Sección de datos */}
         <View style={s.ph}>
           <View style={[s.card, { backgroundColor: theme.card }]}>
-            <SettingsRow label="Nombre" value={user?.fullName} onPress={() => {}} />
-            <SettingsRow label="Contraseña" value="••••••••" onPress={() => {}} />
+            <SettingsRow label="Editar perfil" value={user?.fullName} onPress={() => setEditOpen(true)} />
+            <SettingsRow label="Cambiar contraseña" value="••••••••" onPress={() => setPwdOpen(true)} />
             <SettingsRow label="Organización" value={`ID: ${user?.organizationId ?? '-'}`} />
           </View>
         </View>
@@ -92,6 +99,18 @@ export default function ProfileScreen() {
 
         <View style={{ height: 16 }} />
       </ScrollView>
+
+      <EditProfileModal
+        visible={editOpen}
+        initialName={user?.fullName ?? ''}
+        initialEmail={user?.email ?? ''}
+        onClose={() => setEditOpen(false)}
+        onSaved={refreshUser}
+      />
+      <ChangePasswordModal
+        visible={pwdOpen}
+        onClose={() => setPwdOpen(false)}
+      />
     </SafeAreaView>
   );
 }

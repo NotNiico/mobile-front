@@ -14,6 +14,7 @@ interface AuthState {
   logout: () => Promise<void>;
   hydrate: () => Promise<void>;
   completePasswordChange: () => Promise<void>;
+  refreshUser: () => Promise<void>;
 }
 
 export const useAuthStore = create<AuthState>((set) => ({
@@ -73,5 +74,10 @@ export const useAuthStore = create<AuthState>((set) => ({
   completePasswordChange: async () => {
     const { data: profile } = await authApi.me();
     set({ user: profile, isAuthenticated: true, mustChangePassword: false });
+  },
+
+  refreshUser: async () => {
+    const { data: profile } = await authApi.me();
+    set({ user: profile });
   },
 }));
