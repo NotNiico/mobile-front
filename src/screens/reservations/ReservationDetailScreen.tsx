@@ -194,8 +194,9 @@ export default function ReservationDetailScreen() {
           </Text>
         )}
 
-        {/* Checkin / QR */}
-        {r.status === 'Confirmed' && (
+        {/* Checkin / QR solo si la organización tiene el check-in habilitado
+            (el backend genera el Checkin al confirmar; si no existe, devuelve 404) */}
+        {r.status === 'Confirmed' && checkin && (
           <View style={s.section}>
             <Text style={s.sectionTitle}>Checkin</Text>
 
