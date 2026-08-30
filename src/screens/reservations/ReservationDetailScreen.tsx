@@ -8,7 +8,7 @@ import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { useTheme } from '../../hooks/useTheme';
 import { reservationsApi } from '../../api/reservations';
 import { checkinsApi } from '../../api/checkins';
-import { formatRange } from '../../utils/dates';
+import { formatDateTime, formatRange } from '../../utils/dates';
 import { ReservationsStackParamList } from '../../navigation/MainTabs';
 import type { Reservation, Checkin, ReservationStatus } from '../../types/api';
 
@@ -189,9 +189,37 @@ export default function ReservationDetailScreen() {
         )}
 
         {r.status === 'Rejected' && (
-          <Text style={[s.infoText, { color: theme.statusRejected }]}>
-            El administrador rechazó esta reserva.
-          </Text>
+          <View style={[s.infoBox, { backgroundColor: theme.statusRejected + '14' }]}>
+            <View style={{ flex: 1, gap: 4 }}>
+              <Text style={[s.noteText, { color: theme.statusRejected, fontWeight: '600' }]}>
+                El administrador rechazó esta reserva.
+              </Text>
+              {!!r.approvalComments && (
+                <Text style={[s.noteText, { color: theme.textSecondary }]}>
+                  Motivo: {r.approvalComments}
+                </Text>
+              )}
+              {!!r.approverName && (
+                <Text style={[s.decisionMeta, { color: theme.textLight }]}>
+                  {r.approverName}
+                  {r.approvalDecidedAt ? ` · ${formatDateTime(r.approvalDecidedAt)}` : ''}
+                </Text>
+              )}
+            </View>
+          </View>
+        )}
+
+        {r.status === 'Confirmed' && !!r.approvalComments && (
+          <View style={[s.infoBox, { backgroundColor: theme.statusConfirmed + '14' }]}>
+            <View style={{ flex: 1, gap: 4 }}>
+              <Text style={[s.noteText, { color: theme.textSecondary }]}>
+                Nota del administrador: {r.approvalComments}
+              </Text>
+              {!!r.approverName && (
+                <Text style={[s.decisionMeta, { color: theme.textLight }]}>{r.approverName}</Text>
+              )}
+            </View>
+          </View>
         )}
 
         {/* Checkin / QR solo si la organización tiene el check-in habilitado
@@ -298,6 +326,8 @@ const s = StyleSheet.create({
     padding: 16, borderRadius: 12,
   },
   infoText: { fontSize: 14, flex: 1, lineHeight: 20 },
+  noteText: { fontSize: 14, lineHeight: 20 },
+  decisionMeta: { fontSize: 12, lineHeight: 16 },
 
   section: { gap: 12 },
   sectionTitle: { fontSize: 17, fontWeight: '600', color: '#111827' },
