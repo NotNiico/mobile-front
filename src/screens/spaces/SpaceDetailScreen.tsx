@@ -10,6 +10,7 @@ import { useFetch } from '../../hooks/useFetch';
 import { spacesApi } from '../../api/spaces';
 import { reservationsApi } from '../../api/reservations';
 import { common } from '../../theme/commonStyles';
+import ImageCarousel from '../../components/ImageCarousel';
 import { SpacesStackParamList } from '../../navigation/MainTabs';
 import type { Space, SpaceAvailability } from '../../types/api';
 
@@ -195,10 +196,11 @@ export default function SpaceDetailScreen() {
   return (
     <SafeAreaView style={[common.safe, { backgroundColor: theme.background }]} edges={['bottom']}>
       <ScrollView showsVerticalScrollIndicator={false}>
-        {/* Imagen placeholder */}
-        <View style={[s.imagePlaceholder, { backgroundColor: theme.primary + '20' }]}>
-          <Text style={[s.imagePlaceholderText, { color: theme.primary }]}>Vista previa del espacio</Text>
-        </View>
+        <ImageCarousel
+          urls={sp.images?.map((i) => i.url) ?? []}
+          name={sp.name}
+          emptyLabel="Sin imágenes"
+        />
 
         <View style={s.content}>
           {/* Info del espacio */}
@@ -336,11 +338,6 @@ export default function SpaceDetailScreen() {
 }
 
 const s = StyleSheet.create({
-  imagePlaceholder: {
-    height: 180, alignItems: 'center', justifyContent: 'center',
-  },
-  imagePlaceholderText: { fontSize: 15, fontWeight: '500' },
-
   content: { padding: 24, gap: 0 },
   spaceName: { fontSize: 22, fontWeight: '700', color: '#111827', marginBottom: 4 },
   location: { fontSize: 15, marginBottom: 12 },

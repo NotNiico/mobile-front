@@ -20,6 +20,12 @@ export interface UserProfile {
   createdAt: string;
 }
 
+export interface SpaceImage {
+  id: number;
+  url: string;
+  sortOrder: number;
+}
+
 export interface Space {
   id: number;
   name: string;
@@ -32,6 +38,7 @@ export interface Space {
   requiresApproval: boolean;
   isActive: boolean;
   createdAt: string;
+  images: SpaceImage[];
 }
 
 export interface Resource {
@@ -40,6 +47,7 @@ export interface Resource {
   category: string;
   description: string;
   quantity: number;
+  imageUrl: string | null;
   requiresApproval: boolean;
   isActive: boolean;
   createdAt: string;

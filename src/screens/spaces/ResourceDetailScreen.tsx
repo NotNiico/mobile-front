@@ -10,6 +10,7 @@ import { useFetch } from '../../hooks/useFetch';
 import { resourcesApi } from '../../api/resources';
 import { reservationsApi } from '../../api/reservations';
 import { common } from '../../theme/commonStyles';
+import ImageCarousel from '../../components/ImageCarousel';
 import { SpacesStackParamList } from '../../navigation/MainTabs';
 import type { Resource, ResourceAvailability } from '../../types/api';
 
@@ -228,10 +229,11 @@ export default function ResourceDetailScreen() {
   return (
     <SafeAreaView style={[common.safe, { backgroundColor: theme.background }]} edges={['bottom']}>
       <ScrollView showsVerticalScrollIndicator={false}>
-        {/* Imagen placeholder */}
-        <View style={[s.imagePlaceholder, { backgroundColor: theme.accent + '20' }]}>
-          <Text style={[s.imagePlaceholderText, { color: theme.accent }]}>Vista previa del recurso</Text>
-        </View>
+        <ImageCarousel
+          urls={r.imageUrl ? [r.imageUrl] : []}
+          name={r.name}
+          emptyLabel="Sin imagen"
+        />
 
         <View style={s.content}>
           {/* Info del recurso */}
@@ -368,11 +370,6 @@ export default function ResourceDetailScreen() {
 }
 
 const s = StyleSheet.create({
-  imagePlaceholder: {
-    height: 180, alignItems: 'center', justifyContent: 'center',
-  },
-  imagePlaceholderText: { fontSize: 15, fontWeight: '500' },
-
   content: { padding: 24, gap: 0 },
   resourceName: { fontSize: 22, fontWeight: '700', color: '#111827', marginBottom: 4 },
   location: { fontSize: 15, marginBottom: 12 },

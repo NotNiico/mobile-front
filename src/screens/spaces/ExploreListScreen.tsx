@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import {
-  View, Text, ScrollView, TouchableOpacity,
+  View, Text, ScrollView, TouchableOpacity, Image,
   TextInput, StyleSheet, ActivityIndicator, RefreshControl,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -17,6 +18,23 @@ import SegmentedToggle from '../../components/SegmentedToggle';
 import type { Space, Resource } from '../../types/api';
 
 type Nav = NativeStackNavigationProp<SpacesStackParamList>;
+
+function CardThumb({ url, icon, tint }: {
+  url?: string | null;
+  icon: keyof typeof Ionicons.glyphMap;
+  tint: string;
+}) {
+  if (url) {
+    return (
+      <Image source={{ uri: url }} style={s.thumb} resizeMode="cover" />
+    );
+  }
+  return (
+    <View style={[s.thumb, s.thumbEmpty, { backgroundColor: tint + '14' }]}>
+      <Ionicons name={icon} size={22} color={tint} />
+    </View>
+  );
+}
 
 function spaceFeatures(sp: Space): string {
   const f: string[] = [];
@@ -100,20 +118,29 @@ export default function ExploreListScreen() {
                 onPress={() => navigation.navigate('SpaceDetail', { spaceId: sp.id })}
                 activeOpacity={0.8}
               >
-                <View style={s.cardRow}>
-                  <Text style={s.cardName}>{sp.name}</Text>
-                  <View style={[s.avBadge, { backgroundColor: sp.isActive ? theme.primary + '18' : '#FEF2F2' }]}>
-                    <Text style={[s.avText, { color: sp.isActive ? theme.primary : theme.statusRejected }]}>
-                      {sp.isActive ? 'Disponible' : 'Inactivo'}
+                <View style={s.cardBody}>
+                  <CardThumb
+                    url={sp.images?.[0]?.url}
+                    icon="business-outline"
+                    tint={theme.primary}
+                  />
+                  <View style={s.cardInfo}>
+                    <View style={s.cardRow}>
+                      <Text style={s.cardName} numberOfLines={1}>{sp.name}</Text>
+                      <View style={[s.avBadge, { backgroundColor: sp.isActive ? theme.primary + '18' : '#FEF2F2' }]}>
+                        <Text style={[s.avText, { color: sp.isActive ? theme.primary : theme.statusRejected }]}>
+                          {sp.isActive ? 'Disponible' : 'Inactivo'}
+                        </Text>
+                      </View>
+                    </View>
+                    <Text style={[s.cardSub, { color: theme.textSecondary }]}>
+                      Capacidad: {sp.capacity} persona{sp.capacity !== 1 ? 's' : ''}
+                    </Text>
+                    <Text style={[s.cardFeatures, { color: theme.textLight }]}>
+                      {spaceFeatures(sp)}
                     </Text>
                   </View>
                 </View>
-                <Text style={[s.cardSub, { color: theme.textSecondary }]}>
-                  Capacidad: {sp.capacity} persona{sp.capacity !== 1 ? 's' : ''}
-                </Text>
-                <Text style={[s.cardFeatures, { color: theme.textLight }]}>
-                  {spaceFeatures(sp)}
-                </Text>
               </TouchableOpacity>
             ))
             : filteredResources.map((r) => (
@@ -123,16 +150,21 @@ export default function ExploreListScreen() {
                 onPress={() => navigation.navigate('ResourceDetail', { resourceId: r.id })}
                 activeOpacity={0.8}
               >
-                <View style={s.cardRow}>
-                  <Text style={s.cardName}>{r.name}</Text>
-                  <View style={[s.avBadge, { backgroundColor: r.isActive ? theme.accent + '18' : '#FEF2F2' }]}>
-                    <Text style={[s.avText, { color: r.isActive ? theme.accent : theme.statusRejected }]}>
-                      {r.isActive ? 'Disponible' : 'Inactivo'}
-                    </Text>
+                <View style={s.cardBody}>
+                  <CardThumb url={r.imageUrl} icon="cube-outline" tint={theme.accent} />
+                  <View style={s.cardInfo}>
+                    <View style={s.cardRow}>
+                      <Text style={s.cardName} numberOfLines={1}>{r.name}</Text>
+                      <View style={[s.avBadge, { backgroundColor: r.isActive ? theme.accent + '18' : '#FEF2F2' }]}>
+                        <Text style={[s.avText, { color: r.isActive ? theme.accent : theme.statusRejected }]}>
+                          {r.isActive ? 'Disponible' : 'Inactivo'}
+                        </Text>
+                      </View>
+                    </View>
+                    <Text style={[s.cardSub, { color: theme.textSecondary }]}>{r.category}</Text>
+                    <Text style={[s.cardFeatures, { color: theme.textLight }]}>Cantidad total: {r.quantity}</Text>
                   </View>
                 </View>
-                <Text style={[s.cardSub, { color: theme.textSecondary }]}>{r.category}</Text>
-                <Text style={[s.cardFeatures, { color: theme.textLight }]}>Cantidad total: {r.quantity}</Text>
               </TouchableOpacity>
             ))
           }
@@ -169,6 +201,10 @@ const s = StyleSheet.create({
     shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 6,
     shadowOffset: { width: 0, height: 2 }, elevation: 1,
   },
+  cardBody: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
+  cardInfo: { flex: 1, gap: 4 },
+  thumb: { width: 56, height: 56, borderRadius: 10 },
+  thumbEmpty: { alignItems: 'center', justifyContent: 'center' },
   cardRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   cardName: { fontSize: 16, fontWeight: '600', color: '#111827', flex: 1, marginRight: 8 },
   cardSub: { fontSize: 14 },
