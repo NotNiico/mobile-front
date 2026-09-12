@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import {
-  View, Text, ScrollView, TouchableOpacity, Image,
-  TextInput, StyleSheet, ActivityIndicator, RefreshControl,
+  View, ScrollView, Image, TextInput, StyleSheet, RefreshControl,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -12,7 +11,12 @@ import { useTheme } from '../../hooks/useTheme';
 import { useFetchOnFocus } from '../../hooks/useFetch';
 import { spacesApi } from '../../api/spaces';
 import { resourcesApi } from '../../api/resources';
+import { alpha } from '../../theme';
 import { common } from '../../theme/commonStyles';
+import AppText from '../../components/AppText';
+import Card from '../../components/Card';
+import Chip from '../../components/Chip';
+import QueryState from '../../components/QueryState';
 import ScreenHeader from '../../components/ScreenHeader';
 import SegmentedToggle from '../../components/SegmentedToggle';
 import type { Space, Resource } from '../../types/api';
@@ -25,6 +29,7 @@ function CardThumb({ url, thumbnailUrl, icon, tint }: {
   icon: keyof typeof Ionicons.glyphMap;
   tint: string;
 }) {
+  const theme = useTheme();
   const [thumbFailed, setThumbFailed] = useState(false);
   const source = !thumbFailed && thumbnailUrl ? thumbnailUrl : url;
 
@@ -32,14 +37,14 @@ function CardThumb({ url, thumbnailUrl, icon, tint }: {
     return (
       <Image
         source={{ uri: source }}
-        style={s.thumb}
+        style={[s.thumb, { borderRadius: theme.radii.sm }]}
         resizeMode="cover"
         onError={() => setThumbFailed(true)}
       />
     );
   }
   return (
-    <View style={[s.thumb, s.thumbEmpty, { backgroundColor: tint + '14' }]}>
+    <View style={[s.thumb, s.thumbEmpty, { backgroundColor: alpha(tint, 0.08), borderRadius: theme.radii.sm }]}>
       <Ionicons name={icon} size={22} color={tint} />
     </View>
   );
@@ -70,13 +75,19 @@ export default function ExploreListScreen() {
   );
 
   const current = activeTab === 'spaces' ? spaces : resources;
+  const visibleCount = activeTab === 'spaces' ? filteredSpaces.length : filteredResources.length;
+
+  const availability = (isActive: boolean) => ({
+    tone: isActive ? theme.colors.success : theme.colors.error,
+    label: isActive ? 'Disponible' : 'Inactivo',
+  });
 
   return (
-    <SafeAreaView style={[common.safe, { backgroundColor: theme.background }]}>
+    <SafeAreaView style={[common.safe, { backgroundColor: theme.colors.background }]}>
       <ScrollView
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl refreshing={false} onRefresh={current.refetch} tintColor={theme.primary} />
+          <RefreshControl refreshing={false} onRefresh={current.refetch} tintColor={theme.colors.primary} />
         }
       >
         <ScreenHeader title="Explorar" />
@@ -90,108 +101,83 @@ export default function ExploreListScreen() {
           />
 
           {/* Buscador */}
-          <View style={[s.searchBar, { backgroundColor: theme.card, borderColor: theme.border }]}>
-            <Text style={{ fontSize: 16, color: theme.textLight }}>🔍</Text>
+          <View style={[s.searchBar, {
+            backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderRadius: theme.radii.md,
+          }]}>
+            <Ionicons name="search-outline" size={18} color={theme.colors.textMuted} />
             <TextInput
-              style={[s.searchInput, { color: theme.text }]}
+              style={[s.searchInput, theme.typography.body, { color: theme.colors.text }]}
               placeholder={activeTab === 'spaces' ? 'Buscar espacios...' : 'Buscar recursos...'}
-              placeholderTextColor={theme.textLight}
+              placeholderTextColor={theme.colors.textMuted}
               value={search}
               onChangeText={setSearch}
             />
           </View>
         </View>
 
-        {/* Estados de carga / error */}
-        {current.loading && !current.data && (
-          <View style={common.center}>
-            <ActivityIndicator color={theme.primary} />
-          </View>
-        )}
-        {current.error && !current.loading && (
-          <View style={common.center}>
-            <Text style={[common.stateText, { color: theme.statusRejected }]}>{current.error}</Text>
-            <TouchableOpacity onPress={current.refetch}>
-              <Text style={[common.retry, { color: theme.primary }]}>Reintentar</Text>
-            </TouchableOpacity>
-          </View>
-        )}
+        <QueryState
+          loading={current.loading && !current.data}
+          error={!current.loading ? current.error : null}
+          onRetry={current.refetch}
+          empty={!current.loading && !current.error && visibleCount === 0
+            ? (search ? 'No hay resultados para tu búsqueda.' : 'No hay nada para mostrar.')
+            : null}
+        />
 
         {/* Lista */}
         <View style={[s.ph, { gap: 12 }]}>
           {activeTab === 'spaces'
-            ? filteredSpaces.map((sp) => (
-              <TouchableOpacity
-                key={sp.id}
-                style={[s.card, { backgroundColor: theme.card, borderLeftColor: sp.isActive ? theme.primary : theme.statusRejected }]}
-                onPress={() => navigation.navigate('SpaceDetail', { spaceId: sp.id })}
-                activeOpacity={0.8}
-              >
-                <View style={s.cardBody}>
-                  <CardThumb
-                    url={sp.images?.[0]?.url}
-                    thumbnailUrl={sp.images?.[0]?.thumbnailUrl}
-                    icon="business-outline"
-                    tint={theme.primary}
-                  />
-                  <View style={s.cardInfo}>
-                    <View style={s.cardRow}>
-                      <Text style={s.cardName} numberOfLines={1}>{sp.name}</Text>
-                      <View style={[s.avBadge, { backgroundColor: sp.isActive ? theme.primary + '18' : '#FEF2F2' }]}>
-                        <Text style={[s.avText, { color: sp.isActive ? theme.primary : theme.statusRejected }]}>
-                          {sp.isActive ? 'Disponible' : 'Inactivo'}
-                        </Text>
+            ? filteredSpaces.map((sp) => {
+              const av = availability(sp.isActive);
+              return (
+                <Card key={sp.id} accent={av.tone} onPress={() => navigation.navigate('SpaceDetail', { spaceId: sp.id })}>
+                  <View style={s.cardBody}>
+                    <CardThumb
+                      url={sp.images?.[0]?.url}
+                      thumbnailUrl={sp.images?.[0]?.thumbnailUrl}
+                      icon="business-outline"
+                      tint={theme.colors.primary}
+                    />
+                    <View style={s.cardInfo}>
+                      <View style={s.cardRow}>
+                        <AppText weight="semibold" numberOfLines={1} style={s.cardName}>{sp.name}</AppText>
+                        <Chip label={av.label} tone={av.tone} />
                       </View>
+                      <AppText variant="bodySm" color="textSecondary">
+                        Capacidad: {sp.capacity} persona{sp.capacity !== 1 ? 's' : ''}
+                      </AppText>
+                      <AppText variant="label" weight="regular" color="textMuted">
+                        {spaceFeatures(sp)}
+                      </AppText>
                     </View>
-                    <Text style={[s.cardSub, { color: theme.textSecondary }]}>
-                      Capacidad: {sp.capacity} persona{sp.capacity !== 1 ? 's' : ''}
-                    </Text>
-                    <Text style={[s.cardFeatures, { color: theme.textLight }]}>
-                      {spaceFeatures(sp)}
-                    </Text>
                   </View>
-                </View>
-              </TouchableOpacity>
-            ))
-            : filteredResources.map((r) => (
-              <TouchableOpacity
-                key={r.id}
-                style={[s.card, { backgroundColor: theme.card, borderLeftColor: r.isActive ? theme.accent : theme.statusRejected }]}
-                onPress={() => navigation.navigate('ResourceDetail', { resourceId: r.id })}
-                activeOpacity={0.8}
-              >
-                <View style={s.cardBody}>
-                  <CardThumb
-                    url={r.imageUrl}
-                    thumbnailUrl={r.thumbnailUrl}
-                    icon="cube-outline"
-                    tint={theme.accent}
-                  />
-                  <View style={s.cardInfo}>
-                    <View style={s.cardRow}>
-                      <Text style={s.cardName} numberOfLines={1}>{r.name}</Text>
-                      <View style={[s.avBadge, { backgroundColor: r.isActive ? theme.accent + '18' : '#FEF2F2' }]}>
-                        <Text style={[s.avText, { color: r.isActive ? theme.accent : theme.statusRejected }]}>
-                          {r.isActive ? 'Disponible' : 'Inactivo'}
-                        </Text>
+                </Card>
+              );
+            })
+            : filteredResources.map((r) => {
+              const av = availability(r.isActive);
+              return (
+                <Card key={r.id} accent={av.tone} onPress={() => navigation.navigate('ResourceDetail', { resourceId: r.id })}>
+                  <View style={s.cardBody}>
+                    <CardThumb
+                      url={r.imageUrl}
+                      thumbnailUrl={r.thumbnailUrl}
+                      icon="cube-outline"
+                      tint={theme.colors.secondary}
+                    />
+                    <View style={s.cardInfo}>
+                      <View style={s.cardRow}>
+                        <AppText weight="semibold" numberOfLines={1} style={s.cardName}>{r.name}</AppText>
+                        <Chip label={av.label} tone={av.tone} />
                       </View>
+                      <AppText variant="bodySm" color="textSecondary">{r.category}</AppText>
+                      <AppText variant="label" weight="regular" color="textMuted">Cantidad total: {r.quantity}</AppText>
                     </View>
-                    <Text style={[s.cardSub, { color: theme.textSecondary }]}>{r.category}</Text>
-                    <Text style={[s.cardFeatures, { color: theme.textLight }]}>Cantidad total: {r.quantity}</Text>
                   </View>
-                </View>
-              </TouchableOpacity>
-            ))
+                </Card>
+              );
+            })
           }
-
-          {!current.loading && !current.error &&
-            (activeTab === 'spaces' ? filteredSpaces : filteredResources).length === 0 && (
-            <View style={common.center}>
-              <Text style={[common.stateText, { color: theme.textSecondary }]}>
-                {search ? 'No hay resultados para tu búsqueda.' : 'No hay nada para mostrar.'}
-              </Text>
-            </View>
-          )}
         </View>
 
         <View style={{ height: 16 }} />
@@ -206,24 +192,14 @@ const s = StyleSheet.create({
 
   searchBar: {
     flexDirection: 'row', alignItems: 'center', gap: 10,
-    height: 40, borderRadius: 12, borderWidth: 1,
-    paddingHorizontal: 12, marginBottom: 12,
+    height: 44, borderWidth: 1, paddingHorizontal: 12, marginBottom: 12,
   },
-  searchInput: { flex: 1, fontSize: 15 },
+  searchInput: { flex: 1, paddingVertical: 0 },
 
-  card: {
-    borderRadius: 14, padding: 16, borderLeftWidth: 4, gap: 4,
-    shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 }, elevation: 1,
-  },
   cardBody: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
   cardInfo: { flex: 1, gap: 4 },
-  thumb: { width: 56, height: 56, borderRadius: 10 },
+  thumb: { width: 56, height: 56 },
   thumbEmpty: { alignItems: 'center', justifyContent: 'center' },
-  cardRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
-  cardName: { fontSize: 16, fontWeight: '600', color: '#111827', flex: 1, marginRight: 8 },
-  cardSub: { fontSize: 14 },
-  cardFeatures: { fontSize: 13 },
-  avBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 20 },
-  avText: { fontSize: 12, fontWeight: '600' },
+  cardRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 },
+  cardName: { flex: 1 },
 });

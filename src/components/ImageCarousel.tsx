@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import {
-  View, Text, Image, ScrollView, StyleSheet,
+  View, Image, ScrollView, StyleSheet,
   useWindowDimensions, type NativeSyntheticEvent, type NativeScrollEvent,
 } from 'react-native';
 import { useTheme } from '../hooks/useTheme';
+import { alpha } from '../theme';
+import AppText from './AppText';
 
 const HEIGHT = 200;
 
@@ -20,8 +22,8 @@ export default function ImageCarousel({ urls, name, emptyLabel = 'Sin imágenes'
 
   if (urls.length === 0) {
     return (
-      <View style={[s.empty, { backgroundColor: theme.primary + '14' }]}>
-        <Text style={[s.emptyText, { color: theme.textLight }]}>{emptyLabel}</Text>
+      <View style={[s.empty, { backgroundColor: alpha(theme.colors.primary, 0.08) }]}>
+        <AppText weight="medium" color="textMuted">{emptyLabel}</AppText>
       </View>
     );
   }
@@ -30,6 +32,9 @@ export default function ImageCarousel({ urls, name, emptyLabel = 'Sin imágenes'
     const next = Math.round(e.nativeEvent.contentOffset.x / width);
     if (next !== index) setIndex(next);
   };
+
+  const dotOn = theme.colors.onGradient;
+  const dotOff = alpha(theme.colors.onGradient, 0.5);
 
   return (
     <View>
@@ -59,10 +64,7 @@ export default function ImageCarousel({ urls, name, emptyLabel = 'Sin imágenes'
               key={url}
               style={[
                 s.dot,
-                {
-                  backgroundColor: i === index ? '#fff' : 'rgba(255,255,255,0.5)',
-                  width: i === index ? 18 : 6,
-                },
+                { backgroundColor: i === index ? dotOn : dotOff, width: i === index ? 18 : 6 },
               ]}
             />
           ))}
@@ -74,7 +76,6 @@ export default function ImageCarousel({ urls, name, emptyLabel = 'Sin imágenes'
 
 const s = StyleSheet.create({
   empty: { height: HEIGHT, alignItems: 'center', justifyContent: 'center' },
-  emptyText: { fontSize: 15, fontWeight: '500' },
 
   dots: {
     position: 'absolute', bottom: 12, alignSelf: 'center',

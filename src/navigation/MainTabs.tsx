@@ -2,6 +2,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../hooks/useTheme';
+import { stackScreenOptions } from '../theme/navigation';
 
 import HomeScreen from '../screens/home/HomeScreen';
 import ExploreListScreen from '../screens/spaces/ExploreListScreen';
@@ -47,8 +48,9 @@ function HomeNavigator() {
 }
 
 function SpacesNavigator() {
+  const theme = useTheme();
   return (
-    <SpacesStack.Navigator>
+    <SpacesStack.Navigator screenOptions={stackScreenOptions(theme)}>
       <SpacesStack.Screen name="SpacesList" component={ExploreListScreen} options={{ headerShown: false }} />
       <SpacesStack.Screen name="SpaceDetail" component={SpaceDetailScreen} options={{ title: 'Detalle del espacio', headerBackTitle: 'Explorar' }} />
       <SpacesStack.Screen name="ResourceDetail" component={ResourceDetailScreen} options={{ title: 'Detalle del recurso', headerBackTitle: 'Explorar' }} />
@@ -57,8 +59,9 @@ function SpacesNavigator() {
 }
 
 function ReservationsNavigator() {
+  const theme = useTheme();
   return (
-    <ReservationsStack.Navigator screenOptions={{ headerShown: false }}>
+    <ReservationsStack.Navigator screenOptions={{ ...stackScreenOptions(theme), headerShown: false }}>
       <ReservationsStack.Screen name="MyReservations" component={MyReservationsScreen} />
       <ReservationsStack.Screen name="ReservationDetail" component={ReservationDetailScreen} options={{ headerShown: true, title: 'Detalle' }} />
     </ReservationsStack.Navigator>
@@ -81,16 +84,16 @@ export default function MainTabs() {
     <Tab.Navigator
       screenOptions={({ route }) => ({
         headerShown: false,
-        tabBarActiveTintColor: theme.tabActive,
-        tabBarInactiveTintColor: theme.tabInactive,
+        tabBarActiveTintColor: theme.colors.primary,
+        tabBarInactiveTintColor: theme.colors.textMuted,
         tabBarStyle: {
-          backgroundColor: '#fff',
-          borderTopColor: theme.border,
+          backgroundColor: theme.colors.surface,
+          borderTopColor: theme.colors.divider,
           height: 83,
           paddingBottom: 24,
           paddingTop: 8,
         },
-        tabBarLabelStyle: { fontSize: 11, fontWeight: '500' },
+        tabBarLabelStyle: { fontFamily: theme.fonts.medium, fontSize: 11 },
         tabBarIcon: ({ focused, color, size }) => {
           const icons = TAB_ICONS[route.name];
           return (

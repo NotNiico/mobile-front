@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { Text, TextInput } from 'react-native';
-import { useTheme } from '../../../hooks/useTheme';
 import { usersApi } from '../../../api/users';
-import { FormModal, Field, formStyles } from './FormModal';
+import AppText from '../../../components/AppText';
+import { Input } from '../../../components/Input';
+import { FormModal, Field } from './FormModal';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -15,7 +15,6 @@ export default function EditProfileModal({
   onClose: () => void;
   onSaved: () => Promise<void>;
 }) {
-  const theme = useTheme();
   const [fullName, setFullName] = useState(initialName);
   const [email, setEmail] = useState(initialEmail);
   const [error, setError] = useState<string | null>(null);
@@ -56,26 +55,18 @@ export default function EditProfileModal({
       onSave={handleSave}
     >
       <Field label="Nombre completo">
-        <TextInput
-          style={[formStyles.input, { borderColor: theme.border, color: theme.text }]}
-          value={fullName}
-          onChangeText={setFullName}
-          placeholder="Tu nombre"
-          placeholderTextColor={theme.textLight}
-        />
+        <Input value={fullName} onChangeText={setFullName} placeholder="Tu nombre" />
       </Field>
       <Field label="Email">
-        <TextInput
-          style={[formStyles.input, { borderColor: theme.border, color: theme.text }]}
+        <Input
           value={email}
           onChangeText={setEmail}
           placeholder="tu@email.com"
-          placeholderTextColor={theme.textLight}
           autoCapitalize="none"
           keyboardType="email-address"
         />
       </Field>
-      {error && <Text style={[formStyles.error, { color: theme.statusRejected }]}>{error}</Text>}
+      {error && <AppText variant="label" color="error">{error}</AppText>}
     </FormModal>
   );
 }

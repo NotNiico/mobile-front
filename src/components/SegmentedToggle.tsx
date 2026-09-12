@@ -1,6 +1,6 @@
-import { View, Text, TouchableOpacity, StyleProp, ViewStyle } from 'react-native';
+import { View, TouchableOpacity, StyleSheet, StyleProp, ViewStyle } from 'react-native';
 import { useTheme } from '../hooks/useTheme';
-import { common } from '../theme/commonStyles';
+import AppText from './AppText';
 
 export interface ToggleOption<T extends string> {
   value: T;
@@ -17,25 +17,36 @@ export default function SegmentedToggle<T extends string>({
 }) {
   const theme = useTheme();
   return (
-    <View style={[common.toggle, { backgroundColor: theme.border }, style]}>
+    <View style={[s.toggle, { backgroundColor: theme.colors.surfaceAlt, borderRadius: theme.radii.md }, style]}>
       {options.map((o) => {
         const active = o.value === value;
         return (
           <TouchableOpacity
             key={o.value}
-            style={[common.toggleTab, active && { backgroundColor: theme.card }]}
+            style={[
+              s.tab,
+              { borderRadius: theme.radii.sm },
+              active && { backgroundColor: theme.colors.surface },
+              active && theme.shadows.card,
+            ]}
             onPress={() => onChange(o.value)}
             activeOpacity={0.8}
           >
-            <Text style={[
-              common.toggleText,
-              active ? { color: theme.primary, fontWeight: '600' } : { color: theme.textSecondary },
-            ]}>
+            <AppText
+              variant="body"
+              weight={active ? 'semibold' : 'regular'}
+              color={active ? 'primary' : 'textSecondary'}
+            >
               {o.label}
-            </Text>
+            </AppText>
           </TouchableOpacity>
         );
       })}
     </View>
   );
 }
+
+const s = StyleSheet.create({
+  toggle: { flexDirection: 'row', padding: 3 },
+  tab: { flex: 1, paddingVertical: 8, alignItems: 'center' },
+});

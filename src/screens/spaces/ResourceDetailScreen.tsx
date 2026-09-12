@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
-  View, Text, ScrollView, TouchableOpacity,
-  TextInput, StyleSheet, Alert, ActivityIndicator,
+  View, ScrollView, TouchableOpacity, StyleSheet, Alert, ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
@@ -10,7 +9,13 @@ import { useFetch } from '../../hooks/useFetch';
 import { resourcesApi } from '../../api/resources';
 import { reservationsApi } from '../../api/reservations';
 import { common } from '../../theme/commonStyles';
+import AppText from '../../components/AppText';
+import Button from '../../components/Button';
+import Chip from '../../components/Chip';
 import ImageCarousel from '../../components/ImageCarousel';
+import { Input } from '../../components/Input';
+import QueryState from '../../components/QueryState';
+import SectionTitle from '../../components/SectionTitle';
 import { SpacesStackParamList } from '../../navigation/MainTabs';
 import type { Resource, ResourceAvailability } from '../../types/api';
 
@@ -80,6 +85,7 @@ function windowRangeServer(days: number): { from: string; to: string } {
 
 export default function ResourceDetailScreen() {
   const theme = useTheme();
+  const c = theme.colors;
   const navigation = useNavigation<any>();
   const { resourceId } = useRoute<DetailRoute>().params;
 
@@ -110,7 +116,7 @@ export default function ResourceDetailScreen() {
       const lastIncl = new Date(new Date(slot.endTime).getTime() - 1);
       const cursor = new Date(start.getFullYear(), start.getMonth(), start.getDate());
       const last = new Date(lastIncl.getFullYear(), lastIncl.getMonth(), lastIncl.getDate());
-     
+
       while (cursor.getTime() <= last.getTime()) {
         const iso = dateToStr(cursor);
         used.set(iso, (used.get(iso) ?? 0) + (slot.quantity ?? 1));
@@ -198,36 +204,44 @@ export default function ResourceDetailScreen() {
     }
   };
 
-  if (resource.loading && !resource.data) {
+  if ((resource.loading && !resource.data) || resource.error || !resource.data) {
     return (
-      <SafeAreaView style={[common.centerAll, { backgroundColor: theme.background }]}>
-        <ActivityIndicator color={theme.accent} />
-      </SafeAreaView>
-    );
-  }
-
-  if (resource.error || !resource.data) {
-    return (
-      <SafeAreaView style={[common.centerAll, { backgroundColor: theme.background }]}>
-        <Text style={[common.stateText, { color: theme.statusRejected }]}>
-          {resource.error ?? 'No se encontró el recurso.'}
-        </Text>
-        <TouchableOpacity onPress={resource.refetch}>
-          <Text style={[common.retry, { color: theme.accent }]}>Reintentar</Text>
-        </TouchableOpacity>
+      <SafeAreaView style={[common.safe, { backgroundColor: c.background }]}>
+        <QueryState
+          fill
+          loading={resource.loading && !resource.data}
+          error={resource.error ?? (!resource.loading ? 'No se encontró el recurso.' : null)}
+          onRetry={resource.refetch}
+        />
       </SafeAreaView>
     );
   }
 
   const r = resource.data;
+  const tone = c.secondary;
   const rangeLabel = startD
     ? endD
       ? `Del ${ddmm(startD)} al ${ddmm(endD)} · ${daysBetween(startD, endD)} días`
       : `${ddmm(startD)} · 1 día (tocá otro día para extender)`
     : 'Tocá un día de inicio';
 
+  const qtyButton = (label: string, delta: number, disabled: boolean) => (
+    <TouchableOpacity
+      style={[
+        s.qtyBtn,
+        { borderColor: c.border, backgroundColor: c.surface, borderRadius: theme.radii.md },
+        disabled && s.qtyBtnDisabled,
+      ]}
+      onPress={() => changeQty(delta)}
+      disabled={disabled}
+      activeOpacity={0.8}
+    >
+      <AppText variant="h3" weight="semibold">{label}</AppText>
+    </TouchableOpacity>
+  );
+
   return (
-    <SafeAreaView style={[common.safe, { backgroundColor: theme.background }]} edges={['bottom']}>
+    <SafeAreaView style={[common.safe, { backgroundColor: c.background }]} edges={['bottom']}>
       <ScrollView showsVerticalScrollIndicator={false}>
         <ImageCarousel
           urls={r.imageUrl ? [r.imageUrl] : []}
@@ -237,52 +251,38 @@ export default function ResourceDetailScreen() {
 
         <View style={s.content}>
           {/* Info del recurso */}
-          <Text style={s.resourceName}>{r.name}</Text>
-          <Text style={[s.location, { color: theme.textSecondary }]}>
+          <AppText variant="h2" style={{ marginBottom: 4 }}>{r.name}</AppText>
+          <AppText color="textSecondary" style={{ marginBottom: 12 }}>
             {r.category}{r.description ? ` · ${r.description}` : ''}
-          </Text>
+          </AppText>
 
           {/* Tags */}
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.tagsScroll}>
-            {[`Cantidad total: ${totalUnits}`, r.category].map((f) => (
-              <View key={f} style={[s.tag, { backgroundColor: theme.accent + '14', borderColor: theme.accent + '30' }]}>
-                <Text style={[s.tagText, { color: theme.accent }]}>{f}</Text>
-              </View>
-            ))}
+            <View style={s.tagsRow}>
+              {[`Cantidad total: ${totalUnits}`, r.category].map((f) => (
+                <Chip key={f} label={f} tone={tone} />
+              ))}
+            </View>
           </ScrollView>
 
           {/* Selector de cantidad */}
           <View style={s.section}>
-            <Text style={common.sectionTitle}>Cantidad</Text>
+            <SectionTitle>Cantidad</SectionTitle>
             <View style={s.qtyRow}>
-              <TouchableOpacity
-                style={[s.qtyBtn, { borderColor: theme.border, backgroundColor: theme.card }, qty <= 1 && s.qtyBtnDisabled]}
-                onPress={() => changeQty(-1)}
-                disabled={qty <= 1}
-                activeOpacity={0.8}
-              >
-                <Text style={[s.qtyBtnText, { color: theme.text }]}>−</Text>
-              </TouchableOpacity>
-              <Text style={[s.qtyValue, { color: theme.text }]}>{qty}</Text>
-              <TouchableOpacity
-                style={[s.qtyBtn, { borderColor: theme.border, backgroundColor: theme.card }, qty >= totalUnits && s.qtyBtnDisabled]}
-                onPress={() => changeQty(1)}
-                disabled={qty >= totalUnits}
-                activeOpacity={0.8}
-              >
-                <Text style={[s.qtyBtnText, { color: theme.text }]}>+</Text>
-              </TouchableOpacity>
-              <Text style={[s.qtyHint, { color: theme.textLight }]}>de {totalUnits} disponibles</Text>
+              {qtyButton('−', -1, qty <= 1)}
+              <AppText variant="h3" weight="bold" align="center" style={s.qtyValue}>{qty}</AppText>
+              {qtyButton('+', 1, qty >= totalUnits)}
+              <AppText variant="label" weight="regular" color="textMuted">de {totalUnits} disponibles</AppText>
             </View>
           </View>
 
           {/* Selector de días */}
           <View style={s.section}>
-            <Text style={common.sectionTitle}>Seleccioná los días</Text>
-            <Text style={[s.rangeLabel, { color: theme.textSecondary }]}>{rangeLabel}</Text>
+            <SectionTitle>Seleccioná los días</SectionTitle>
+            <AppText variant="bodySm" color="textSecondary" style={s.rangeLabel}>{rangeLabel}</AppText>
 
             {availability.loading
-              ? <ActivityIndicator color={theme.accent} style={{ alignSelf: 'flex-start' }} />
+              ? <ActivityIndicator color={tone} style={{ alignSelf: 'flex-start' }} />
               : (
                 <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                   <View style={s.datesRow}>
@@ -295,23 +295,23 @@ export default function ResourceDetailScreen() {
                           key={d.iso}
                           style={[
                             s.dateChip,
-                            { borderColor: theme.border, backgroundColor: theme.card },
-                            inRange && { backgroundColor: theme.accent, borderColor: theme.accent },
-                            disabled && s.dateChipDisabled,
+                            { borderColor: c.border, backgroundColor: c.surface, borderRadius: theme.radii.md },
+                            inRange && { backgroundColor: tone, borderColor: tone },
+                            disabled && s.disabled,
                           ]}
                           onPress={() => handleDayPress(d.iso, d.weekend)}
                           disabled={disabled}
                           activeOpacity={0.8}
                         >
-                          <Text style={[s.dateWeekday, { color: inRange ? '#fff' : theme.textSecondary }]}>
+                          <AppText variant="caption" color={inRange ? 'onPrimary' : 'textSecondary'} style={s.weekday}>
                             {d.weekday}
-                          </Text>
-                          <Text style={[s.dateDay, { color: inRange ? '#fff' : theme.text }]}>
+                          </AppText>
+                          <AppText variant="h3" weight="bold" color={inRange ? 'onPrimary' : 'text'}>
                             {d.day}
-                          </Text>
-                          <Text style={[s.dateFree, { color: inRange ? '#fff' : theme.textLight }]}>
+                          </AppText>
+                          <AppText variant="caption" color={inRange ? 'onPrimary' : 'textMuted'} style={{ fontSize: 10 }}>
                             {d.weekend ? '—' : free > 0 ? `${free}u` : '0u'}
-                          </Text>
+                          </AppText>
                         </TouchableOpacity>
                       );
                     })}
@@ -323,101 +323,65 @@ export default function ResourceDetailScreen() {
 
           {/* Motivo */}
           <View style={s.section}>
-            <Text style={common.sectionTitle}>Motivo (opcional)</Text>
-            <TextInput
-              style={[s.textarea, { borderColor: theme.border, color: theme.text }]}
+            <SectionTitle>Motivo (opcional)</SectionTitle>
+            <Input
               placeholder="Ej: Presentación para clientes..."
-              placeholderTextColor={theme.textLight}
               value={purpose}
               onChangeText={setPurpose}
               multiline
               numberOfLines={3}
-              textAlignVertical="top"
             />
           </View>
 
           {r.requiresApproval && (
-            <Text style={[s.disclaimer, { color: theme.textLight }]}>
+            <AppText variant="label" weight="regular" color="textMuted" align="center" style={{ marginBottom: 8 }}>
               Sujeto a aprobación del administrador
-            </Text>
+            </AppText>
           )}
         </View>
       </ScrollView>
 
       {/* Botón fijo en el fondo */}
-      <View style={[s.footer, { backgroundColor: theme.background, borderTopColor: theme.border }]}>
-        <TouchableOpacity
-          style={[s.reserveBtn, { backgroundColor: theme.cta }, startD === null && { opacity: 0.5 }]}
+      <View style={[s.footer, { backgroundColor: c.background, borderTopColor: c.divider }]}>
+        <Button
+          title={startD === null
+            ? 'Seleccioná los días'
+            : endD
+              ? `Reservar ${qty}u · ${ddmm(startD)} → ${ddmm(endD)}`
+              : `Reservar ${qty}u · ${ddmm(startD)}`}
           onPress={handleReserve}
-          disabled={submitting || startD === null}
-          activeOpacity={0.85}
-        >
-          {submitting
-            ? <ActivityIndicator color="#fff" />
-            : <Text style={s.reserveBtnText}>
-                {startD === null
-                  ? 'Seleccioná los días'
-                  : endD
-                    ? `Reservar ${qty}u · ${ddmm(startD)} → ${ddmm(endD)}`
-                    : `Reservar ${qty}u · ${ddmm(startD)}`
-                }
-              </Text>
-          }
-        </TouchableOpacity>
+          loading={submitting}
+          disabled={startD === null}
+        />
       </View>
     </SafeAreaView>
   );
 }
 
 const s = StyleSheet.create({
-  content: { padding: 24, gap: 0 },
-  resourceName: { fontSize: 22, fontWeight: '700', color: '#111827', marginBottom: 4 },
-  location: { fontSize: 15, marginBottom: 12 },
+  content: { padding: 24 },
 
   tagsScroll: { marginBottom: 24 },
-  tag: {
-    borderWidth: 1, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 6,
-    marginRight: 8,
-  },
-  tagText: { fontSize: 13, fontWeight: '500' },
+  tagsRow: { flexDirection: 'row', gap: 8 },
 
   section: { marginBottom: 24 },
 
   qtyRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   qtyBtn: {
-    width: 44, height: 44, borderRadius: 12, borderWidth: 1,
+    width: 44, height: 44, borderWidth: 1,
     alignItems: 'center', justifyContent: 'center',
   },
   qtyBtnDisabled: { opacity: 0.4 },
-  qtyBtnText: { fontSize: 22, fontWeight: '600' },
-  qtyValue: { fontSize: 20, fontWeight: '700', minWidth: 24, textAlign: 'center' },
-  qtyHint: { fontSize: 13 },
+  qtyValue: { minWidth: 24 },
 
-  rangeLabel: { fontSize: 14, marginBottom: 12, marginTop: -4 },
+  rangeLabel: { marginBottom: 12, marginTop: -4 },
   datesRow: { flexDirection: 'row', gap: 10 },
   dateChip: {
-    width: 56, height: 74, borderRadius: 12, borderWidth: 1,
-    alignItems: 'center', justifyContent: 'center', gap: 3,
+    width: 56, height: 74, borderWidth: 1,
+    alignItems: 'center', justifyContent: 'center', gap: 1,
   },
-  dateChipDisabled: { opacity: 0.35 },
-  dateWeekday: { fontSize: 12, textTransform: 'capitalize' },
-  dateDay: { fontSize: 18, fontWeight: '700' },
-  dateFree: { fontSize: 10 },
+  weekday: { textTransform: 'capitalize' },
+  disabled: { opacity: 0.35 },
 
-  textarea: {
-    borderWidth: 1, borderRadius: 12, padding: 14,
-    fontSize: 15, minHeight: 80,
-  },
-
-  disclaimer: { fontSize: 13, textAlign: 'center', marginBottom: 8 },
-
-  footer: {
-    padding: 16, paddingBottom: 24,
-    borderTopWidth: 1,
-  },
-  reserveBtn: {
-    height: 50, borderRadius: 25,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  reserveBtnText: { color: '#fff', fontSize: 16, fontWeight: '600' },
+  footer: { padding: 16, paddingBottom: 24, borderTopWidth: 1 },
 });

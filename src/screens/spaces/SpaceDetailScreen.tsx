@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
-  View, Text, ScrollView, TouchableOpacity,
-  TextInput, StyleSheet, Alert, ActivityIndicator,
+  View, ScrollView, TouchableOpacity, StyleSheet, Alert, ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
@@ -10,14 +9,20 @@ import { useFetch } from '../../hooks/useFetch';
 import { spacesApi } from '../../api/spaces';
 import { reservationsApi } from '../../api/reservations';
 import { common } from '../../theme/commonStyles';
+import AppText from '../../components/AppText';
+import Button from '../../components/Button';
+import Chip from '../../components/Chip';
 import ImageCarousel from '../../components/ImageCarousel';
+import { Input } from '../../components/Input';
+import QueryState from '../../components/QueryState';
+import SectionTitle from '../../components/SectionTitle';
 import { SpacesStackParamList } from '../../navigation/MainTabs';
 import type { Space, SpaceAvailability } from '../../types/api';
 
 type DetailRoute = RouteProp<SpacesStackParamList, 'SpaceDetail'>;
 
 const SLOT_HOURS = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19];
-const DAYS_AHEAD = 60; 
+const DAYS_AHEAD = 60;
 
 function pad(n: number) {
   return String(n).padStart(2, '0');
@@ -73,6 +78,7 @@ function spaceFeatures(sp: Space): string[] {
 
 export default function SpaceDetailScreen() {
   const theme = useTheme();
+  const c = theme.colors;
   const navigation = useNavigation<any>();
   const { spaceId } = useRoute<DetailRoute>().params;
 
@@ -170,31 +176,24 @@ export default function SpaceDetailScreen() {
     }
   };
 
-  if (space.loading && !space.data) {
+  if ((space.loading && !space.data) || space.error || !space.data) {
     return (
-      <SafeAreaView style={[common.centerAll, { backgroundColor: theme.background }]}>
-        <ActivityIndicator color={theme.primary} />
-      </SafeAreaView>
-    );
-  }
-
-  if (space.error || !space.data) {
-    return (
-      <SafeAreaView style={[common.centerAll, { backgroundColor: theme.background }]}>
-        <Text style={[common.stateText, { color: theme.statusRejected }]}>
-          {space.error ?? 'No se encontró el espacio.'}
-        </Text>
-        <TouchableOpacity onPress={space.refetch}>
-          <Text style={[common.retry, { color: theme.primary }]}>Reintentar</Text>
-        </TouchableOpacity>
+      <SafeAreaView style={[common.safe, { backgroundColor: c.background }]}>
+        <QueryState
+          fill
+          loading={space.loading && !space.data}
+          error={space.error ?? (!space.loading ? 'No se encontró el espacio.' : null)}
+          onRetry={space.refetch}
+        />
       </SafeAreaView>
     );
   }
 
   const sp = space.data;
+  const canReserve = selectedStart !== null && selectedEnd !== null;
 
   return (
-    <SafeAreaView style={[common.safe, { backgroundColor: theme.background }]} edges={['bottom']}>
+    <SafeAreaView style={[common.safe, { backgroundColor: c.background }]} edges={['bottom']}>
       <ScrollView showsVerticalScrollIndicator={false}>
         <ImageCarousel
           urls={sp.images?.map((i) => i.url) ?? []}
@@ -204,23 +203,21 @@ export default function SpaceDetailScreen() {
 
         <View style={s.content}>
           {/* Info del espacio */}
-          <Text style={s.spaceName}>{sp.name}</Text>
-          <Text style={[s.location, { color: theme.textSecondary }]}>
+          <AppText variant="h2" style={{ marginBottom: 4 }}>{sp.name}</AppText>
+          <AppText color="textSecondary" style={{ marginBottom: 12 }}>
             {sp.type}{sp.description ? ` · ${sp.description}` : ''}
-          </Text>
+          </AppText>
 
           {/* Tags de características */}
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.tagsScroll}>
-            {spaceFeatures(sp).map((f) => (
-              <View key={f} style={[s.tag, { backgroundColor: theme.primary + '14', borderColor: theme.primary + '30' }]}>
-                <Text style={[s.tagText, { color: theme.primaryDark }]}>{f}</Text>
-              </View>
-            ))}
+            <View style={s.tagsRow}>
+              {spaceFeatures(sp).map((f) => <Chip key={f} label={f} />)}
+            </View>
           </ScrollView>
 
           {/* Selector de fecha */}
           <View style={s.section}>
-            <Text style={common.sectionTitle}>Seleccioná un día</Text>
+            <SectionTitle>Seleccioná un día</SectionTitle>
             <ScrollView horizontal showsHorizontalScrollIndicator={false}>
               <View style={s.datesRow}>
                 {dates.map((d) => {
@@ -230,20 +227,20 @@ export default function SpaceDetailScreen() {
                       key={d.iso}
                       style={[
                         s.dateChip,
-                        { borderColor: theme.border, backgroundColor: theme.card },
-                        selected && { backgroundColor: theme.primary, borderColor: theme.primary },
-                        d.weekend && s.dateChipDisabled,
+                        { borderColor: c.border, backgroundColor: c.surface, borderRadius: theme.radii.md },
+                        selected && { backgroundColor: c.primary, borderColor: c.primary },
+                        d.weekend && s.disabled,
                       ]}
                       onPress={() => handleDatePress(d.iso)}
                       disabled={d.weekend}
                       activeOpacity={0.8}
                     >
-                      <Text style={[s.dateWeekday, { color: selected ? '#fff' : theme.textSecondary }]}>
+                      <AppText variant="caption" color={selected ? 'onPrimary' : 'textSecondary'} style={s.weekday}>
                         {d.weekday}
-                      </Text>
-                      <Text style={[s.dateDay, { color: selected ? '#fff' : theme.text }]}>
+                      </AppText>
+                      <AppText variant="h3" weight="bold" color={selected ? 'onPrimary' : 'text'}>
                         {d.day}
-                      </Text>
+                      </AppText>
                     </TouchableOpacity>
                   );
                 })}
@@ -253,10 +250,10 @@ export default function SpaceDetailScreen() {
 
           {/* Selector de horario */}
           <View style={s.section}>
-            <Text style={common.sectionTitle}>Seleccioná un horario</Text>
+            <SectionTitle>Seleccioná un horario</SectionTitle>
 
             {availability.loading
-              ? <ActivityIndicator color={theme.primary} style={{ alignSelf: 'flex-start' }} />
+              ? <ActivityIndicator color={c.primary} style={{ alignSelf: 'flex-start' }} />
               : (
                 <View style={s.slotsGrid}>
                   {SLOT_HOURS.map((h) => {
@@ -267,21 +264,22 @@ export default function SpaceDetailScreen() {
                         key={h}
                         style={[
                           s.slot,
-                          { borderColor: theme.border, backgroundColor: theme.card },
-                          selected && { backgroundColor: theme.primary, borderColor: theme.primary },
-                          disabled && { backgroundColor: theme.border, opacity: 0.5 },
+                          { borderColor: c.border, backgroundColor: c.surface, borderRadius: theme.radii.md },
+                          selected && { backgroundColor: c.primary, borderColor: c.primary },
+                          disabled && { backgroundColor: c.surfaceAlt, opacity: 0.5 },
                         ]}
                         onPress={() => handleSlotPress(h)}
                         disabled={disabled}
                         activeOpacity={0.8}
                       >
-                        <Text style={[
-                          s.slotText,
-                          selected && { color: '#fff', fontWeight: '600' },
-                          disabled && { textDecorationLine: 'line-through' },
-                        ]}>
+                        <AppText
+                          variant="bodySm"
+                          weight={selected ? 'semibold' : 'regular'}
+                          color={selected ? 'onPrimary' : 'text'}
+                          style={disabled && { textDecorationLine: 'line-through' }}
+                        >
                           {pad(h)}:00
-                        </Text>
+                        </AppText>
                       </TouchableOpacity>
                     );
                   })}
@@ -292,95 +290,61 @@ export default function SpaceDetailScreen() {
 
           {/* Motivo */}
           <View style={s.section}>
-            <Text style={common.sectionTitle}>Motivo (opcional)</Text>
-            <TextInput
-              style={[s.textarea, { borderColor: theme.border, color: theme.text }]}
+            <SectionTitle>Motivo (opcional)</SectionTitle>
+            <Input
               placeholder="Ej: Reunión de equipo..."
-              placeholderTextColor={theme.textLight}
               value={purpose}
               onChangeText={setPurpose}
               multiline
               numberOfLines={3}
-              textAlignVertical="top"
             />
           </View>
 
           {/* Disclaimer si requiere aprobación */}
           {sp.requiresApproval && (
-            <Text style={[s.disclaimer, { color: theme.textLight }]}>
+            <AppText variant="label" weight="regular" color="textMuted" align="center" style={{ marginBottom: 8 }}>
               Sujeto a aprobación del administrador
-            </Text>
+            </AppText>
           )}
         </View>
       </ScrollView>
 
       {/* Botón fijo en el fondo */}
-      <View style={[s.footer, { backgroundColor: theme.background, borderTopColor: theme.border }]}>
-        <TouchableOpacity
-          style={[s.reserveBtn, { backgroundColor: theme.cta }, (selectedStart === null || selectedEnd === null) && { opacity: 0.5 }]}
+      <View style={[s.footer, { backgroundColor: c.background, borderTopColor: c.divider }]}>
+        <Button
+          title={canReserve
+            ? `Reservar · ${pad(selectedStart!)}:00 - ${pad(selectedEnd!)}:00`
+            : 'Seleccioná inicio y fin'}
           onPress={handleReserve}
-          disabled={submitting || selectedStart === null || selectedEnd === null}
-          activeOpacity={0.85}
-        >
-          {submitting
-            ? <ActivityIndicator color="#fff" />
-            : <Text style={s.reserveBtnText}>
-                {selectedStart !== null && selectedEnd !== null
-                  ? `Reservar · ${pad(selectedStart)}:00 - ${pad(selectedEnd)}:00`
-                  : 'Seleccioná inicio y fin'
-                }
-              </Text>
-          }
-        </TouchableOpacity>
+          loading={submitting}
+          disabled={!canReserve}
+        />
       </View>
     </SafeAreaView>
   );
 }
 
 const s = StyleSheet.create({
-  content: { padding: 24, gap: 0 },
-  spaceName: { fontSize: 22, fontWeight: '700', color: '#111827', marginBottom: 4 },
-  location: { fontSize: 15, marginBottom: 12 },
+  content: { padding: 24 },
 
   tagsScroll: { marginBottom: 24 },
-  tag: {
-    borderWidth: 1, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 6,
-    marginRight: 8,
-  },
-  tagText: { fontSize: 13, fontWeight: '500' },
+  tagsRow: { flexDirection: 'row', gap: 8 },
 
   section: { marginBottom: 24 },
 
   datesRow: { flexDirection: 'row', gap: 10 },
   dateChip: {
-    width: 56, height: 64, borderRadius: 12, borderWidth: 1,
-    alignItems: 'center', justifyContent: 'center', gap: 4,
+    width: 56, height: 64, borderWidth: 1,
+    alignItems: 'center', justifyContent: 'center', gap: 2,
   },
-  dateChipDisabled: { opacity: 0.35 },
-  dateWeekday: { fontSize: 12, textTransform: 'capitalize' },
-  dateDay: { fontSize: 18, fontWeight: '700' },
+  weekday: { textTransform: 'capitalize' },
+  disabled: { opacity: 0.35 },
 
   slotsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   slot: {
-    width: 80, height: 46, borderRadius: 12, borderWidth: 1,
+    width: 80, height: 46, borderWidth: 1,
     alignItems: 'center', justifyContent: 'center',
   },
-  slotText: { fontSize: 14, color: '#374151' },
 
-  textarea: {
-    borderWidth: 1, borderRadius: 12, padding: 14,
-    fontSize: 15, minHeight: 80,
-  },
-
-  disclaimer: { fontSize: 13, textAlign: 'center', marginBottom: 8 },
-
-  footer: {
-    padding: 16, paddingBottom: 24,
-    borderTopWidth: 1,
-  },
-  reserveBtn: {
-    height: 50, borderRadius: 25,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  reserveBtnText: { color: '#fff', fontSize: 16, fontWeight: '600' },
+  footer: { padding: 16, paddingBottom: 24, borderTopWidth: 1 },
 });

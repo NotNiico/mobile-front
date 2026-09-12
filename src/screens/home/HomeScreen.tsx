@@ -1,10 +1,8 @@
 import { useMemo } from 'react';
-import {
-  View, Text, ScrollView, TouchableOpacity, StyleSheet,
-  ActivityIndicator, RefreshControl,
-} from 'react-native';
+import { View, ScrollView, StyleSheet, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
+import { Ionicons } from '@expo/vector-icons';
 import { useAuthStore } from '../../store/authStore';
 import { useTheme } from '../../hooks/useTheme';
 import { useFetchOnFocus } from '../../hooks/useFetch';
@@ -13,7 +11,13 @@ import { spacesApi } from '../../api/spaces';
 import { resourcesApi } from '../../api/resources';
 import { formatRange } from '../../utils/dates';
 import { STATUS_LABELS, statusColor } from '../../utils/reservationStatus';
+import { alpha } from '../../theme';
 import { common } from '../../theme/commonStyles';
+import AppText from '../../components/AppText';
+import Button from '../../components/Button';
+import Card from '../../components/Card';
+import QueryState from '../../components/QueryState';
+import SectionTitle from '../../components/SectionTitle';
 import StatusBadge from '../../components/StatusBadge';
 import type { PaginatedReservations, Reservation, Space, Resource } from '../../types/api';
 
@@ -60,110 +64,93 @@ export default function HomeScreen() {
   const availableResources = (resources.data ?? []).filter((r) => r.isActive).length;
 
   return (
-    <SafeAreaView style={[common.safe, { backgroundColor: theme.background }]}>
+    <SafeAreaView style={[common.safe, { backgroundColor: theme.colors.background }]}>
       <ScrollView
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={reservations.refetch} tintColor={theme.primary} />
+          <RefreshControl refreshing={refreshing} onRefresh={reservations.refetch} tintColor={theme.colors.primary} />
         }
       >
         {/* Header */}
         <View style={s.header}>
-          <Text style={s.greeting}>Buen día, {firstName}</Text>
-          <View style={[s.activeBadge, { backgroundColor: theme.primary + '18' }]}>
-            <View style={[s.dot, { backgroundColor: theme.primary }]} />
-            <Text style={[s.activeText, { color: theme.primary }]}>
+          <AppText variant="h2">Buen día, {firstName}</AppText>
+          <View style={[s.activeBadge, { backgroundColor: alpha(theme.colors.primary, 0.1) }]}>
+            <View style={[s.dot, { backgroundColor: theme.colors.primary }]} />
+            <AppText variant="label" color="primary">
               {active ? '1 reserva activa ahora' : 'Sin reservas activas'}
-            </Text>
+            </AppText>
           </View>
         </View>
 
-        {reservations.loading && !reservations.data && (
-          <View style={s.centerSm}><ActivityIndicator color={theme.primary} /></View>
-        )}
-        {reservations.error && !reservations.loading && (
-          <View style={s.centerSm}>
-            <Text style={[common.stateText, { color: theme.statusRejected }]}>{reservations.error}</Text>
-            <TouchableOpacity onPress={reservations.refetch}>
-              <Text style={[common.retry, { color: theme.primary }]}>Reintentar</Text>
-            </TouchableOpacity>
-          </View>
-        )}
+        <QueryState
+          loading={reservations.loading && !reservations.data}
+          error={!reservations.loading ? reservations.error : null}
+          onRetry={reservations.refetch}
+        />
 
         {/* Reserva activa */}
         {active && (
-          <View style={s.section}>
-            <View style={[s.card, { borderLeftColor: statusColor(active.status, theme) }]}>
+          <View style={common.section}>
+            <Card accent={statusColor(active.status, theme)} style={{ gap: 6 }}>
               <StatusBadge status={active.status} />
-              <Text style={s.cardTitle}>{active.targetName}</Text>
-              <Text style={s.cardSub}>{active.purpose || (active.type === 'Space' ? 'Espacio' : 'Recurso')}</Text>
-              <View style={s.cardFooter}>
-                <Text style={s.cardTime}>{formatRange(active.startTime, active.endTime)}</Text>
-                <TouchableOpacity style={[s.qrBtn, { borderColor: theme.primary }]} onPress={() => goToDetail(active)}>
-                  <Text style={[s.qrBtnText, { color: theme.primary }]}>Ver QR {'>'}</Text>
-                </TouchableOpacity>
+              <AppText variant="h3">{active.targetName}</AppText>
+              <AppText variant="bodySm" color="textSecondary">
+                {active.purpose || (active.type === 'Space' ? 'Espacio' : 'Recurso')}
+              </AppText>
+              <View style={[common.rowBetween, { marginTop: 4 }]}>
+                <AppText variant="bodySm" color="textSecondary">{formatRange(active.startTime, active.endTime)}</AppText>
+                <Button title="Ver QR ›" variant="outline" size="sm" onPress={() => goToDetail(active)} />
               </View>
-            </View>
+            </Card>
           </View>
         )}
 
         {/* Acceso rápido */}
-        <View style={s.section}>
-          <Text style={common.sectionTitle}>Acceso rápido</Text>
+        <View style={common.section}>
+          <SectionTitle>Acceso rápido</SectionTitle>
           <View style={s.quickRow}>
-            <TouchableOpacity
-              style={[s.quickCard, { backgroundColor: theme.card }]}
-              onPress={() => navigation.navigate('SpacesTab')}
-              activeOpacity={0.8}
-            >
-              <View style={[s.quickIcon, { backgroundColor: theme.primary + '18' }]}>
-                <Text style={{ fontSize: 22 }}>🏢</Text>
+            <Card style={s.quickCard} onPress={() => navigation.navigate('SpacesTab')}>
+              <View style={[s.quickIcon, { backgroundColor: alpha(theme.colors.primary, 0.1) }]}>
+                <Ionicons name="business-outline" size={22} color={theme.colors.primary} />
               </View>
-              <Text style={s.quickLabel}>Espacios</Text>
-              <Text style={[s.quickSub, { color: theme.textSecondary }]}>
+              <AppText weight="semibold">Espacios</AppText>
+              <AppText variant="label" weight="regular" color="textSecondary">
                 {spaces.loading ? '...' : `${availableSpaces} disponibles`}
-              </Text>
-            </TouchableOpacity>
+              </AppText>
+            </Card>
 
-            <TouchableOpacity
-              style={[s.quickCard, { backgroundColor: theme.card }]}
-              onPress={() => navigation.navigate('SpacesTab')}
-              activeOpacity={0.8}
-            >
-              <View style={[s.quickIcon, { backgroundColor: theme.accent + '18' }]}>
-                <Text style={{ fontSize: 22 }}>🖥️</Text>
+            <Card style={s.quickCard} onPress={() => navigation.navigate('SpacesTab')}>
+              <View style={[s.quickIcon, { backgroundColor: alpha(theme.colors.secondary, 0.1) }]}>
+                <Ionicons name="cube-outline" size={22} color={theme.colors.secondary} />
               </View>
-              <Text style={s.quickLabel}>Recursos</Text>
-              <Text style={[s.quickSub, { color: theme.textSecondary }]}>
+              <AppText weight="semibold">Recursos</AppText>
+              <AppText variant="label" weight="regular" color="textSecondary">
                 {resources.loading ? '...' : `${availableResources} disponibles`}
-              </Text>
-            </TouchableOpacity>
+              </AppText>
+            </Card>
           </View>
         </View>
 
         {/* Próximos */}
-        <View style={s.section}>
-          <Text style={common.sectionTitle}>Próximos</Text>
-          {upcoming.map((r) => (
-            <TouchableOpacity
-              key={r.id}
-              style={[s.upcomingCard, { borderLeftColor: statusColor(r.status, theme), backgroundColor: theme.card }]}
-              onPress={() => goToDetail(r)}
-              activeOpacity={0.85}
-            >
-              <View style={s.upcomingLeft}>
-                <Text style={s.upcomingName}>{r.targetName}</Text>
-                <Text style={[s.upcomingTime, { color: theme.textSecondary }]}>{formatRange(r.startTime, r.endTime)}</Text>
-              </View>
-              <Text style={[s.upcomingStatus, { color: statusColor(r.status, theme) }]}>
-                {STATUS_LABELS[r.status]}
-              </Text>
-            </TouchableOpacity>
-          ))}
+        <View style={common.section}>
+          <SectionTitle>Próximos</SectionTitle>
+          <View style={{ gap: 8 }}>
+            {upcoming.map((r) => (
+              <Card key={r.id} accent={statusColor(r.status, theme)} onPress={() => goToDetail(r)} style={common.rowBetween}>
+                <View style={s.upcomingLeft}>
+                  <AppText weight="medium">{r.targetName}</AppText>
+                  <AppText variant="label" weight="regular" color="textSecondary">{formatRange(r.startTime, r.endTime)}</AppText>
+                </View>
+                <AppText variant="label" weight="semibold" color={statusColor(r.status, theme)}>
+                  {STATUS_LABELS[r.status]}
+                </AppText>
+              </Card>
+            ))}
+          </View>
           {!reservations.loading && upcoming.length === 0 && (
-            <Text style={[s.upcomingTime, { color: theme.textSecondary, paddingVertical: 8 }]}>
+            <AppText variant="label" weight="regular" color="textSecondary" style={{ paddingVertical: 8 }}>
               No tenés reservas próximas.
-            </Text>
+            </AppText>
           )}
         </View>
 
@@ -175,50 +162,15 @@ export default function HomeScreen() {
 
 const s = StyleSheet.create({
   header: { paddingHorizontal: 24, paddingTop: 24, paddingBottom: 16, gap: 8 },
-  greeting: { fontSize: 24, fontWeight: '700', color: '#111827' },
   activeBadge: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
-    paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20, alignSelf: 'flex-start',
+    paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, alignSelf: 'flex-start',
   },
   dot: { width: 8, height: 8, borderRadius: 4 },
-  activeText: { fontSize: 13, fontWeight: '500' },
-
-  centerSm: { paddingVertical: 24, alignItems: 'center', gap: 8 },
-
-  section: { paddingHorizontal: 24, marginBottom: 24 },
-
-  card: {
-    backgroundColor: '#fff', borderRadius: 16, padding: 16,
-    borderLeftWidth: 4, gap: 6,
-    shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 8, shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
-  },
-  cardTitle: { fontSize: 18, fontWeight: '600', color: '#111827' },
-  cardSub: { fontSize: 14, color: '#6B7280' },
-  cardFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 },
-  cardTime: { fontSize: 14, color: '#6B7280' },
-  qrBtn: {
-    borderWidth: 1, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 6,
-  },
-  qrBtnText: { fontSize: 13, fontWeight: '500' },
 
   quickRow: { flexDirection: 'row', gap: 16 },
-  quickCard: {
-    flex: 1, borderRadius: 16, padding: 16, gap: 8,
-    shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 6, shadowOffset: { width: 0, height: 2 },
-    elevation: 1,
-  },
+  quickCard: { flex: 1, gap: 8 },
   quickIcon: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  quickLabel: { fontSize: 15, fontWeight: '600', color: '#111827' },
-  quickSub: { fontSize: 13 },
 
-  upcomingCard: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    borderRadius: 12, padding: 16, borderLeftWidth: 4, marginBottom: 8,
-    shadowColor: '#000', shadowOpacity: 0.04, shadowRadius: 4, elevation: 1,
-  },
   upcomingLeft: { gap: 4, flex: 1, marginRight: 8 },
-  upcomingName: { fontSize: 15, fontWeight: '500', color: '#111827' },
-  upcomingTime: { fontSize: 13 },
-  upcomingStatus: { fontSize: 13, fontWeight: '600' },
 });

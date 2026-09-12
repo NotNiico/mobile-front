@@ -1,21 +1,24 @@
 import { useState } from 'react';
-import {
-  View, Text, TextInput, TouchableOpacity,
-  StyleSheet, ActivityIndicator,
-} from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
+import { Ionicons } from '@expo/vector-icons';
 import { useForm, Controller } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { empleadoTheme as t } from '../../theme';
 import { authApi } from '../../api/auth';
-import { LinearGradient } from 'expo-linear-gradient';
+import { useTheme } from '../../hooks/useTheme';
+import { alpha } from '../../theme';
+import { common } from '../../theme/commonStyles';
+import AppText from '../../components/AppText';
+import Button from '../../components/Button';
+import { Field, Input } from '../../components/Input';
 
 const schema = z.object({ email: z.string().email('Email inválido') });
 type FormData = z.infer<typeof schema>;
 
 export default function ForgotPasswordScreen() {
+  const theme = useTheme();
   const navigation = useNavigation();
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
@@ -35,38 +38,43 @@ export default function ForgotPasswordScreen() {
   };
 
   return (
-    <SafeAreaView style={s.safe}>
-      <TouchableOpacity onPress={() => navigation.goBack()} style={s.back}>
-        <Text style={[s.backText, { color: t.cta }]}>{'< Volver'}</Text>
-      </TouchableOpacity>
+    <SafeAreaView style={[common.safe, { backgroundColor: theme.colors.background }]}>
+      <View style={s.back}>
+        <Button
+          title="Volver"
+          variant="ghost"
+          size="sm"
+          icon={<Ionicons name="chevron-back" size={16} color={theme.colors.primary} />}
+          onPress={() => navigation.goBack()}
+          style={{ alignSelf: 'flex-start' }}
+        />
+      </View>
 
       <View style={s.content}>
-        <Text style={s.title}>Recuperar contraseña</Text>
-        <Text style={s.subtitle}>
+        <AppText variant="h2">Recuperar contraseña</AppText>
+        <AppText color="textSecondary">
           Ingresá tu correo y te enviaremos un link para restablecer tu contraseña.
-        </Text>
+        </AppText>
 
         {sent ? (
           <View style={s.sentBox}>
-            <Text style={s.sentText}>
-              Si el email existe, recibirás un link para restablecer tu contraseña.
-            </Text>
-            <TouchableOpacity onPress={() => navigation.goBack()} style={[s.btn, { backgroundColor: t.cta }]}>
-              <Text style={s.btnText}>Volver al inicio de sesión</Text>
-            </TouchableOpacity>
+            <View style={[s.sentText, { backgroundColor: alpha(theme.colors.success, 0.1), borderRadius: theme.radii.md }]}>
+              <AppText color="textSecondary">
+                Si el email existe, recibirás un link para restablecer tu contraseña.
+              </AppText>
+            </View>
+            <Button title="Volver al inicio de sesión" onPress={() => navigation.goBack()} />
           </View>
         ) : (
           <View style={s.form}>
-            <View style={s.inputGroup}>
-              <Text style={s.label}>Correo electrónico</Text>
+            <Field label="Correo electrónico" error={errors.email?.message}>
               <Controller
                 control={control}
                 name="email"
                 render={({ field: { onChange, value } }) => (
-                  <TextInput
-                    style={[s.input, errors.email && s.inputError]}
+                  <Input
+                    error={!!errors.email}
                     placeholder="correo@empresa.com"
-                    placeholderTextColor={t.textLight}
                     keyboardType="email-address"
                     autoCapitalize="none"
                     value={value}
@@ -74,26 +82,15 @@ export default function ForgotPasswordScreen() {
                   />
                 )}
               />
-              {errors.email && <Text style={s.fieldError}>{errors.email.message}</Text>}
-            </View>
+            </Field>
 
-            <TouchableOpacity
+            <Button
+              title="Enviar link"
+              variant="gradient"
+              loading={loading}
               onPress={handleSubmit(onSubmit)}
-              disabled={loading}
-              activeOpacity={0.85}
-            >
-              <LinearGradient
-                colors={[t.accent, t.primary]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={s.btn}
-              >
-              {loading
-                ? <ActivityIndicator color="#fff" />
-                : <Text style={s.btnText}>Enviar link</Text>
-              }
-              </LinearGradient>
-            </TouchableOpacity>
+              style={{ marginTop: 8 }}
+            />
           </View>
         )}
       </View>
@@ -102,30 +99,9 @@ export default function ForgotPasswordScreen() {
 }
 
 const s = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#fff' },
-  back: { paddingHorizontal: 24, paddingTop: 16 },
-  backText: { fontSize: 15 },
-  content: { paddingHorizontal: 24, paddingTop: 32, gap: 12 },
-  title: { fontSize: 24, fontWeight: '700', color: '#111827' },
-  subtitle: { fontSize: 15, color: '#6B7280', lineHeight: 22 },
+  back: { paddingHorizontal: 16, paddingTop: 12 },
+  content: { paddingHorizontal: 24, paddingTop: 24, gap: 12 },
   form: { gap: 16, marginTop: 8 },
-  inputGroup: { gap: 6 },
-  label: { fontSize: 13, fontWeight: '500', color: '#374151' },
-  input: {
-    height: 48, borderRadius: 12, borderWidth: 1,
-    borderColor: '#E5E7EB', paddingHorizontal: 16,
-    fontSize: 15, color: '#111827', backgroundColor: '#F9FAFB',
-  },
-  inputError: { borderColor: '#EF4444' },
-  fieldError: { fontSize: 12, color: '#EF4444' },
-  btn: {
-    height: 50, borderRadius: 25,
-    alignItems: 'center', justifyContent: 'center', marginTop: 8,
-  },
-  btnText: { color: '#fff', fontSize: 16, fontWeight: '600' },
   sentBox: { gap: 20, marginTop: 16 },
-  sentText: {
-    fontSize: 15, color: '#374151', lineHeight: 22,
-    backgroundColor: '#F0FDF4', padding: 16, borderRadius: 12,
-  },
+  sentText: { padding: 16 },
 });

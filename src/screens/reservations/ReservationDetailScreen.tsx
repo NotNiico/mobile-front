@@ -1,23 +1,25 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  View, Text, ScrollView, TouchableOpacity, StyleSheet,
-  ActivityIndicator, Alert,
-} from 'react-native';
+import { View, ScrollView, StyleSheet, ActivityIndicator, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
+import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../hooks/useTheme';
 import { reservationsApi } from '../../api/reservations';
 import { checkinsApi } from '../../api/checkins';
 import { formatDateTime, formatRange } from '../../utils/dates';
+import { statusColor } from '../../utils/reservationStatus';
+import { alpha } from '../../theme';
+import { common } from '../../theme/commonStyles';
+import AppText from '../../components/AppText';
+import Button from '../../components/Button';
+import Card from '../../components/Card';
+import QueryState from '../../components/QueryState';
+import SectionTitle from '../../components/SectionTitle';
+import StatusBadge from '../../components/StatusBadge';
 import { ReservationsStackParamList } from '../../navigation/MainTabs';
 import type { Reservation, Checkin, ReservationStatus } from '../../types/api';
 
 type DetailRoute = RouteProp<ReservationsStackParamList, 'ReservationDetail'>;
-
-const STATUS_LABELS: Record<ReservationStatus, string> = {
-  Confirmed: 'Confirmada', Pending: 'Pendiente',
-  Rejected: 'Rechazada', Cancelled: 'Cancelada',
-};
 
 const POLL_INTERVAL = 30_000;
 const CHECKIN_WINDOW_MS = 15 * 60 * 1000;
@@ -26,8 +28,18 @@ function errMsg(e: any, fallback: string) {
   return e?.response?.data?.message ?? fallback;
 }
 
+function InfoBox({ tone, children }: { tone: string; children: React.ReactNode }) {
+  const theme = useTheme();
+  return (
+    <View style={[s.infoBox, { backgroundColor: alpha(tone, 0.1), borderRadius: theme.radii.md }]}>
+      {children}
+    </View>
+  );
+}
+
 export default function ReservationDetailScreen() {
   const theme = useTheme();
+  const c = theme.colors;
   const navigation = useNavigation<any>();
   const { reservationId } = useRoute<DetailRoute>().params;
 
@@ -38,13 +50,6 @@ export default function ReservationDetailScreen() {
   const [busy, setBusy] = useState(false);
 
   const prevStatus = useRef<ReservationStatus | null>(null);
-
-  const statusColor = (status: ReservationStatus) => ({
-    Confirmed: theme.statusConfirmed,
-    Pending: theme.statusPending,
-    Rejected: theme.statusRejected,
-    Cancelled: theme.statusCancelled,
-  }[status]);
 
   const load = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -131,21 +136,15 @@ export default function ReservationDetailScreen() {
     ]);
   };
 
-  if (loading) {
+  if (loading || error || !reservation) {
     return (
-      <SafeAreaView style={[s.safe, s.centerAll, { backgroundColor: theme.background }]}>
-        <ActivityIndicator color={theme.primary} />
-      </SafeAreaView>
-    );
-  }
-
-  if (error || !reservation) {
-    return (
-      <SafeAreaView style={[s.safe, s.centerAll, { backgroundColor: theme.background }]}>
-        <Text style={[s.errorText, { color: theme.statusRejected }]}>{error ?? 'Reserva no encontrada.'}</Text>
-        <TouchableOpacity onPress={() => load()}>
-          <Text style={[s.retry, { color: theme.primary }]}>Reintentar</Text>
-        </TouchableOpacity>
+      <SafeAreaView style={[common.safe, { backgroundColor: c.background }]}>
+        <QueryState
+          fill
+          loading={loading}
+          error={error ?? (!loading ? 'Reserva no encontrada.' : null)}
+          onRetry={() => load()}
+        />
       </SafeAreaView>
     );
   }
@@ -156,117 +155,104 @@ export default function ReservationDetailScreen() {
   const canCancel = r.status === 'Pending' || r.status === 'Confirmed';
 
   return (
-    <SafeAreaView style={[s.safe, { backgroundColor: theme.background }]} edges={['bottom']}>
+    <SafeAreaView style={[common.safe, { backgroundColor: c.background }]} edges={['bottom']}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 24, gap: 20 }}>
         {/* Encabezado */}
         <View style={s.headerRow}>
           <View style={{ flex: 1, marginRight: 12 }}>
-            <Text style={s.name}>{r.targetName}</Text>
-            <Text style={[s.sub, { color: theme.textSecondary }]}>
+            <AppText variant="h2">{r.targetName}</AppText>
+            <AppText variant="bodySm" color="textSecondary" style={{ marginTop: 4 }}>
               {r.type === 'Space' ? 'Espacio' : `Recurso · Cantidad: ${r.quantity ?? 1}`}
-            </Text>
+            </AppText>
           </View>
-          <View style={[s.badge, { backgroundColor: statusColor(r.status) + '20' }]}>
-            <Text style={[s.badgeText, { color: statusColor(r.status) }]}>{STATUS_LABELS[r.status]}</Text>
-          </View>
+          <StatusBadge status={r.status} />
         </View>
 
         {/* Datos */}
-        <View style={[s.card, { backgroundColor: theme.card }]}>
-          <Row label="Horario" value={formatRange(r.startTime, r.endTime)} theme={theme} />
-          {!!r.purpose && <Row label="Motivo" value={r.purpose} theme={theme} />}
-          <Row label="Reservado por" value={r.userFullName} theme={theme} last />
-        </View>
+        <Card padded={false} style={{ paddingHorizontal: 16 }}>
+          <Row label="Horario" value={formatRange(r.startTime, r.endTime)} />
+          {!!r.purpose && <Row label="Motivo" value={r.purpose} />}
+          <Row label="Reservado por" value={r.userFullName} last />
+        </Card>
 
         {/* Estado pendiente: polling */}
         {r.status === 'Pending' && (
-          <View style={[s.infoBox, { backgroundColor: theme.statusPending + '14' }]}>
-            <ActivityIndicator color={theme.statusPending} />
-            <Text style={[s.infoText, { color: theme.textSecondary }]}>
+          <InfoBox tone={c.warning}>
+            <ActivityIndicator color={c.warning} />
+            <AppText variant="bodySm" color="textSecondary" style={{ flex: 1 }}>
               Esperando la aprobación del administrador. Esta pantalla se actualiza sola.
-            </Text>
-          </View>
+            </AppText>
+          </InfoBox>
         )}
 
         {r.status === 'Rejected' && (
-          <View style={[s.infoBox, { backgroundColor: theme.statusRejected + '14' }]}>
+          <InfoBox tone={c.error}>
             <View style={{ flex: 1, gap: 4 }}>
-              <Text style={[s.noteText, { color: theme.statusRejected, fontWeight: '600' }]}>
+              <AppText variant="bodySm" weight="semibold" color="error">
                 El administrador rechazó esta reserva.
-              </Text>
+              </AppText>
               {!!r.approvalComments && (
-                <Text style={[s.noteText, { color: theme.textSecondary }]}>
-                  Motivo: {r.approvalComments}
-                </Text>
+                <AppText variant="bodySm" color="textSecondary">Motivo: {r.approvalComments}</AppText>
               )}
               {!!r.approverName && (
-                <Text style={[s.decisionMeta, { color: theme.textLight }]}>
+                <AppText variant="caption" color="textMuted">
                   {r.approverName}
                   {r.approvalDecidedAt ? ` · ${formatDateTime(r.approvalDecidedAt)}` : ''}
-                </Text>
+                </AppText>
               )}
             </View>
-          </View>
+          </InfoBox>
         )}
 
         {r.status === 'Confirmed' && !!r.approvalComments && (
-          <View style={[s.infoBox, { backgroundColor: theme.statusConfirmed + '14' }]}>
+          <InfoBox tone={statusColor('Confirmed', theme)}>
             <View style={{ flex: 1, gap: 4 }}>
-              <Text style={[s.noteText, { color: theme.textSecondary }]}>
+              <AppText variant="bodySm" color="textSecondary">
                 Nota del administrador: {r.approvalComments}
-              </Text>
+              </AppText>
               {!!r.approverName && (
-                <Text style={[s.decisionMeta, { color: theme.textLight }]}>{r.approverName}</Text>
+                <AppText variant="caption" color="textMuted">{r.approverName}</AppText>
               )}
             </View>
-          </View>
+          </InfoBox>
         )}
 
         {/* Checkin / QR solo si la organización tiene el check-in habilitado
             (el backend genera el Checkin al confirmar; si no existe, devuelve 404) */}
         {r.status === 'Confirmed' && checkin && (
           <View style={s.section}>
-            <Text style={s.sectionTitle}>Checkin</Text>
+            <SectionTitle style={{ marginBottom: 0 }}>Checkin</SectionTitle>
 
             {alreadyCheckedIn ? (
-              <View style={[s.infoBox, { backgroundColor: theme.statusConfirmed + '14' }]}>
-                <Text style={{ fontSize: 20 }}>✓</Text>
-                <Text style={[s.infoText, { color: theme.textSecondary }]}>
+              <InfoBox tone={c.success}>
+                <Ionicons name="checkmark-circle" size={22} color={c.success} />
+                <AppText variant="bodySm" color="textSecondary" style={{ flex: 1 }}>
                   Checkin realizado correctamente.
-                </Text>
-              </View>
+                </AppText>
+              </InfoBox>
             ) : (
               <>
                 {checkin?.qrToken && (
-                  <View style={[s.qrBox, { borderColor: theme.border, backgroundColor: theme.card }]}>
-                    <Text style={[s.qrLabel, { color: theme.textLight }]}>Código de checkin</Text>
-                    <Text style={[s.qrToken, { color: theme.text }]} selectable>{checkin.qrToken}</Text>
-                    <Text style={[s.qrHint, { color: theme.textLight }]}>
+                  <Card style={s.qrBox}>
+                    <AppText variant="overline" color="textMuted">Código de checkin</AppText>
+                    <AppText weight="semibold" align="center" selectable>{checkin.qrToken}</AppText>
+                    <AppText variant="caption" color="textMuted" align="center">
                       Mostralo en la entrada o tocá el botón para registrar tu presencia.
-                    </Text>
-                  </View>
+                    </AppText>
+                  </Card>
                 )}
 
-                <TouchableOpacity
-                  style={[
-                    s.primaryBtn,
-                    { backgroundColor: theme.cta },
-                    (!canCheckin || busy) && { opacity: 0.5 },
-                  ]}
+                <Button
+                  title="Hacer checkin"
                   onPress={handleCheckin}
-                  disabled={!canCheckin || busy}
-                  activeOpacity={0.85}
-                >
-                  {busy
-                    ? <ActivityIndicator color="#fff" />
-                    : <Text style={s.primaryBtnText}>Hacer checkin</Text>
-                  }
-                </TouchableOpacity>
+                  loading={busy}
+                  disabled={!canCheckin}
+                />
 
                 {!canCheckin && (
-                  <Text style={[s.qrHint, { color: theme.textLight, textAlign: 'center' }]}>
+                  <AppText variant="caption" color="textMuted" align="center">
                     El checkin se habilita desde 15 minutos antes del inicio.
-                  </Text>
+                  </AppText>
                 )}
               </>
             )}
@@ -275,76 +261,31 @@ export default function ReservationDetailScreen() {
 
         {/* Cancelar */}
         {canCancel && (
-          <TouchableOpacity
-            style={[s.cancelBtn, { borderColor: theme.statusRejected }]}
-            onPress={handleCancel}
-            disabled={busy}
-            activeOpacity={0.8}
-          >
-            <Text style={[s.cancelText, { color: theme.statusRejected }]}>Cancelar reserva</Text>
-          </TouchableOpacity>
+          <Button title="Cancelar reserva" variant="danger" onPress={handleCancel} disabled={busy} />
         )}
       </ScrollView>
     </SafeAreaView>
   );
 }
 
-function Row({ label, value, theme, last }: {
-  label: string; value: string; theme: ReturnType<typeof useTheme>; last?: boolean;
-}) {
+function Row({ label, value, last }: { label: string; value: string; last?: boolean }) {
+  const theme = useTheme();
   return (
-    <View style={[s.row, !last && { borderBottomWidth: 1, borderBottomColor: theme.divider }]}>
-      <Text style={[s.rowLabel, { color: theme.textSecondary }]}>{label}</Text>
-      <Text style={[s.rowValue, { color: theme.text }]}>{value}</Text>
+    <View style={[s.row, !last && { borderBottomWidth: 1, borderBottomColor: theme.colors.divider }]}>
+      <AppText variant="bodySm" color="textSecondary">{label}</AppText>
+      <AppText variant="bodySm" weight="medium" align="right" style={{ flexShrink: 1 }}>{value}</AppText>
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  safe: { flex: 1 },
-  centerAll: { justifyContent: 'center', alignItems: 'center', gap: 12 },
-  errorText: { fontSize: 15, textAlign: 'center', paddingHorizontal: 24 },
-  retry: { fontSize: 15, fontWeight: '600' },
-
   headerRow: { flexDirection: 'row', alignItems: 'flex-start' },
-  name: { fontSize: 22, fontWeight: '700', color: '#111827' },
-  sub: { fontSize: 14, marginTop: 4 },
-  badge: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20 },
-  badgeText: { fontSize: 12, fontWeight: '700' },
 
-  card: {
-    borderRadius: 16, paddingHorizontal: 16,
-    shadowColor: '#000', shadowOpacity: 0.04, shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 }, elevation: 1,
-  },
   row: { paddingVertical: 14, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
-  rowLabel: { fontSize: 14 },
-  rowValue: { fontSize: 14, fontWeight: '500', flexShrink: 1, textAlign: 'right' },
 
-  infoBox: {
-    flexDirection: 'row', alignItems: 'center', gap: 12,
-    padding: 16, borderRadius: 12,
-  },
-  infoText: { fontSize: 14, flex: 1, lineHeight: 20 },
-  noteText: { fontSize: 14, lineHeight: 20 },
-  decisionMeta: { fontSize: 12, lineHeight: 16 },
+  infoBox: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 },
 
   section: { gap: 12 },
-  sectionTitle: { fontSize: 17, fontWeight: '600', color: '#111827' },
 
-  qrBox: {
-    borderWidth: 1, borderRadius: 12, padding: 16, gap: 6, alignItems: 'center',
-  },
-  qrLabel: { fontSize: 12, fontWeight: '600', letterSpacing: 0.5 },
-  qrToken: { fontSize: 15, fontWeight: '600', textAlign: 'center' },
-  qrHint: { fontSize: 12, lineHeight: 18 },
-
-  primaryBtn: { height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center' },
-  primaryBtnText: { color: '#fff', fontSize: 16, fontWeight: '600' },
-
-  cancelBtn: {
-    height: 48, borderRadius: 24, borderWidth: 1,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  cancelText: { fontSize: 15, fontWeight: '600' },
+  qrBox: { gap: 6, alignItems: 'center' },
 });

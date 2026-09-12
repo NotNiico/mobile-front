@@ -1,5 +1,6 @@
-import { View, Text, StyleProp, ViewStyle } from 'react-native';
+import { View, StyleProp, ViewStyle } from 'react-native';
 import { common } from '../theme/commonStyles';
+import AppText from './AppText';
 
 export default function ScreenHeader({
   title, children, style,
@@ -10,7 +11,7 @@ export default function ScreenHeader({
 }) {
   return (
     <View style={[common.headerRow, style]}>
-      <Text style={common.screenTitle}>{title}</Text>
+      <AppText variant="h1">{title}</AppText>
       {children}
     </View>
   );

@@ -2,12 +2,15 @@ import { useEffect } from 'react';
 import { View, ActivityIndicator } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { useAuthStore } from '../store/authStore';
-import { empleadoTheme } from '../theme';
+import { useTheme } from '../hooks/useTheme';
+import { navigationTheme } from '../theme/navigation';
+import { common } from '../theme/commonStyles';
 import AuthStack from './AuthStack';
 import MainTabs from './MainTabs';
 import ForceChangePasswordScreen from '../screens/auth/ForceChangePasswordScreen';
 
 export default function RootNavigator() {
+  const theme = useTheme();
   const { isAuthenticated, isLoading, mustChangePassword, hydrate } = useAuthStore();
 
   useEffect(() => {
@@ -16,8 +19,8 @@ export default function RootNavigator() {
 
   if (isLoading) {
     return (
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#fff' }}>
-        <ActivityIndicator size="large" color={empleadoTheme.primary} />
+      <View style={[common.centerAll, { backgroundColor: theme.colors.background }]}>
+        <ActivityIndicator size="large" color={theme.colors.primary} />
       </View>
     );
   }
@@ -28,7 +31,7 @@ export default function RootNavigator() {
   }
 
   return (
-    <NavigationContainer>
+    <NavigationContainer theme={navigationTheme(theme)}>
       {isAuthenticated ? <MainTabs /> : <AuthStack />}
     </NavigationContainer>
   );

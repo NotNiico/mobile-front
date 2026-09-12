@@ -1,11 +1,8 @@
 import { useState } from 'react';
 import {
-  View, Text, TextInput, TouchableOpacity,
-  StyleSheet, KeyboardAvoidingView, Platform,
-  ScrollView, ActivityIndicator,
+  View, StyleSheet, KeyboardAvoidingView, Platform, ScrollView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useForm, Controller } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -13,7 +10,13 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
 import { AuthStackParamList } from '../../navigation/AuthStack';
 import { useAuthStore } from '../../store/authStore';
-import { empleadoTheme as t } from '../../theme';
+import { useTheme } from '../../hooks/useTheme';
+import { alpha } from '../../theme';
+import { common } from '../../theme/commonStyles';
+import AppText from '../../components/AppText';
+import BrandLogo from '../../components/BrandLogo';
+import Button from '../../components/Button';
+import { Field, Input } from '../../components/Input';
 
 type Nav = NativeStackNavigationProp<AuthStackParamList>;
 
@@ -24,6 +27,7 @@ const schema = z.object({
 type FormData = z.infer<typeof schema>;
 
 export default function LoginScreen() {
+  const theme = useTheme();
   const navigation = useNavigation<Nav>();
   const login = useAuthStore((s) => s.login);
   const [loading, setLoading] = useState(false);
@@ -47,7 +51,7 @@ export default function LoginScreen() {
   };
 
   return (
-    <SafeAreaView style={s.safe}>
+    <SafeAreaView style={[common.safe, { backgroundColor: theme.colors.background }]}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={{ flex: 1 }}
@@ -59,30 +63,21 @@ export default function LoginScreen() {
         >
           {/* Logo */}
           <View style={s.logoArea}>
-            <LinearGradient
-              colors={[t.primary, t.cta]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={s.logoBox}
-            >
-              <Text style={s.logoLetter}>O</Text>
-            </LinearGradient>
-            <Text style={s.appName}>Optimeet</Text>
-            <Text style={s.tagline}>Reservas en tiempo real</Text>
+            <BrandLogo />
+            <AppText variant="h1" style={s.appName}>Optimeet</AppText>
+            <AppText color="textSecondary">Reservas en tiempo real</AppText>
           </View>
 
           {/* Formulario */}
           <View style={s.form}>
-            <View style={s.inputGroup}>
-              <Text style={s.label}>Correo electrónico</Text>
+            <Field label="Correo electrónico" error={errors.email?.message}>
               <Controller
                 control={control}
                 name="email"
                 render={({ field: { onChange, value } }) => (
-                  <TextInput
-                    style={[s.input, errors.email && s.inputError]}
+                  <Input
+                    error={!!errors.email}
                     placeholder="correo@empresa.com"
-                    placeholderTextColor={t.textLight}
                     keyboardType="email-address"
                     autoCapitalize="none"
                     autoCorrect={false}
@@ -91,61 +86,49 @@ export default function LoginScreen() {
                   />
                 )}
               />
-              {errors.email && <Text style={s.fieldError}>{errors.email.message}</Text>}
-            </View>
+            </Field>
 
-            <View style={s.inputGroup}>
-              <Text style={s.label}>Contraseña</Text>
+            <Field label="Contraseña" error={errors.password?.message}>
               <Controller
                 control={control}
                 name="password"
                 render={({ field: { onChange, value } }) => (
-                  <TextInput
-                    style={[s.input, errors.password && s.inputError]}
+                  <Input
+                    error={!!errors.password}
                     placeholder="••••••••"
-                    placeholderTextColor={t.textLight}
                     secureTextEntry
                     value={value}
                     onChangeText={onChange}
                   />
                 )}
               />
-              {errors.password && <Text style={s.fieldError}>{errors.password.message}</Text>}
-            </View>
+            </Field>
 
-            {apiError && <Text style={s.apiError}>{apiError}</Text>}
+            {apiError && (
+              <View style={[s.apiError, { backgroundColor: alpha(theme.colors.error, 0.1), borderRadius: theme.radii.md }]}>
+                <AppText variant="label" color="error" align="center">{apiError}</AppText>
+              </View>
+            )}
 
-            <TouchableOpacity
+            <Button
+              title="Iniciar sesión"
+              variant="gradient"
+              loading={loading}
               onPress={handleSubmit(onSubmit)}
-              disabled={loading}
-              activeOpacity={0.85}
-            >
-              <LinearGradient
-                colors={[t.accent, t.primary]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={s.button}
-              >
-                {loading
-                  ? <ActivityIndicator color="#fff" />
-                  : <Text style={s.buttonText}>Iniciar sesión</Text>
-                }
-              </LinearGradient>
-            </TouchableOpacity>
+              style={{ marginTop: 8 }}
+            />
 
-            <TouchableOpacity
+            <Button
+              title="¿Olvidaste tu contraseña?"
+              variant="ghost"
+              size="sm"
               onPress={() => navigation.navigate('ForgotPassword')}
-              style={s.forgotBtn}
-            >
-              <Text style={[s.forgotText, { color: t.cta }]}>
-                ¿Olvidaste tu contraseña?
-              </Text>
-            </TouchableOpacity>
+            />
           </View>
 
-          <Text style={s.footer}>
+          <AppText variant="label" weight="regular" color="textMuted" align="center" style={s.footer}>
             El acceso es habilitado por el administrador
-          </Text>
+          </AppText>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -153,46 +136,13 @@ export default function LoginScreen() {
 }
 
 const s = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#fff' },
   scroll: { flexGrow: 1, paddingHorizontal: 24, paddingBottom: 32 },
 
-  logoArea: { alignItems: 'center', marginTop: 80, marginBottom: 48 },
-  logoBox: {
-    width: 72, height: 72, borderRadius: 20,
-    alignItems: 'center', justifyContent: 'center',
-    marginBottom: 16,
-  },
-  logoLetter: { fontSize: 36, fontWeight: '700', color: '#fff' },
-  appName: { fontSize: 28, fontWeight: '700', color: '#111827', letterSpacing: -0.5 },
-  tagline: { fontSize: 15, color: '#6B7280', marginTop: 6 },
+  logoArea: { alignItems: 'center', marginTop: 80, marginBottom: 48, gap: 6 },
+  appName: { marginTop: 10 },
 
   form: { gap: 16 },
-  inputGroup: { gap: 6 },
-  label: { fontSize: 13, fontWeight: '500', color: '#374151' },
-  input: {
-    height: 48, borderRadius: 12, borderWidth: 1,
-    borderColor: '#E5E7EB', paddingHorizontal: 16,
-    fontSize: 15, color: '#111827', backgroundColor: '#F9FAFB',
-  },
-  inputError: { borderColor: '#EF4444' },
-  fieldError: { fontSize: 12, color: '#EF4444' },
-  apiError: {
-    fontSize: 13, color: '#EF4444', textAlign: 'center',
-    backgroundColor: '#FEF2F2', padding: 12, borderRadius: 10,
-  },
+  apiError: { padding: 12 },
 
-  button: {
-    height: 50, borderRadius: 25,
-    alignItems: 'center', justifyContent: 'center',
-    marginTop: 8,
-  },
-  buttonText: { color: '#fff', fontSize: 16, fontWeight: '600' },
-
-  forgotBtn: { alignItems: 'center', paddingVertical: 8 },
-  forgotText: { fontSize: 14 },
-
-  footer: {
-    textAlign: 'center', fontSize: 13, color: '#9CA3AF',
-    marginTop: 'auto', paddingTop: 32,
-  },
+  footer: { marginTop: 'auto', paddingTop: 32 },
 });

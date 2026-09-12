@@ -1,14 +1,14 @@
 import { useState } from 'react';
-import { Text, TextInput, Alert } from 'react-native';
+import { Alert } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
-import { useTheme } from '../../../hooks/useTheme';
 import { usersApi } from '../../../api/users';
 import { authApi } from '../../../api/auth';
 import { STORAGE_KEYS } from '../../../api/client';
-import { FormModal, Field, formStyles } from './FormModal';
+import AppText from '../../../components/AppText';
+import { Input } from '../../../components/Input';
+import { FormModal, Field } from './FormModal';
 
 export default function ChangePasswordModal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
-  const theme = useTheme();
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -58,36 +58,15 @@ export default function ChangePasswordModal({ visible, onClose }: { visible: boo
       onSave={handleSave}
     >
       <Field label="Contraseña actual">
-        <TextInput
-          style={[formStyles.input, { borderColor: theme.border, color: theme.text }]}
-          value={current}
-          onChangeText={setCurrent}
-          secureTextEntry
-          placeholder="Tu contraseña actual"
-          placeholderTextColor={theme.textLight}
-        />
+        <Input value={current} onChangeText={setCurrent} secureTextEntry placeholder="Tu contraseña actual" />
       </Field>
       <Field label="Nueva contraseña">
-        <TextInput
-          style={[formStyles.input, { borderColor: theme.border, color: theme.text }]}
-          value={next}
-          onChangeText={setNext}
-          secureTextEntry
-          placeholder="Mínimo 8 caracteres"
-          placeholderTextColor={theme.textLight}
-        />
+        <Input value={next} onChangeText={setNext} secureTextEntry placeholder="Mínimo 8 caracteres" />
       </Field>
       <Field label="Confirmar nueva contraseña">
-        <TextInput
-          style={[formStyles.input, { borderColor: theme.border, color: theme.text }]}
-          value={confirm}
-          onChangeText={setConfirm}
-          secureTextEntry
-          placeholder="Repetí la nueva contraseña"
-          placeholderTextColor={theme.textLight}
-        />
+        <Input value={confirm} onChangeText={setConfirm} secureTextEntry placeholder="Repetí la nueva contraseña" />
       </Field>
-      {error && <Text style={[formStyles.error, { color: theme.statusRejected }]}>{error}</Text>}
+      {error && <AppText variant="label" color="error">{error}</AppText>}
     </FormModal>
   );
 }
