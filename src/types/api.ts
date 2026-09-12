@@ -23,6 +23,7 @@ export interface UserProfile {
 export interface SpaceImage {
   id: number;
   url: string;
+  thumbnailUrl: string;
   sortOrder: number;
 }
 
@@ -48,6 +49,7 @@ export interface Resource {
   description: string;
   quantity: number;
   imageUrl: string | null;
+  thumbnailUrl: string | null;
   requiresApproval: boolean;
   isActive: boolean;
   createdAt: string;

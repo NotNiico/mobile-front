@@ -19,14 +19,23 @@ import type { Space, Resource } from '../../types/api';
 
 type Nav = NativeStackNavigationProp<SpacesStackParamList>;
 
-function CardThumb({ url, icon, tint }: {
+function CardThumb({ url, thumbnailUrl, icon, tint }: {
   url?: string | null;
+  thumbnailUrl?: string | null;
   icon: keyof typeof Ionicons.glyphMap;
   tint: string;
 }) {
-  if (url) {
+  const [thumbFailed, setThumbFailed] = useState(false);
+  const source = !thumbFailed && thumbnailUrl ? thumbnailUrl : url;
+
+  if (source) {
     return (
-      <Image source={{ uri: url }} style={s.thumb} resizeMode="cover" />
+      <Image
+        source={{ uri: source }}
+        style={s.thumb}
+        resizeMode="cover"
+        onError={() => setThumbFailed(true)}
+      />
     );
   }
   return (
@@ -121,6 +130,7 @@ export default function ExploreListScreen() {
                 <View style={s.cardBody}>
                   <CardThumb
                     url={sp.images?.[0]?.url}
+                    thumbnailUrl={sp.images?.[0]?.thumbnailUrl}
                     icon="business-outline"
                     tint={theme.primary}
                   />
@@ -151,7 +161,12 @@ export default function ExploreListScreen() {
                 activeOpacity={0.8}
               >
                 <View style={s.cardBody}>
-                  <CardThumb url={r.imageUrl} icon="cube-outline" tint={theme.accent} />
+                  <CardThumb
+                    url={r.imageUrl}
+                    thumbnailUrl={r.thumbnailUrl}
+                    icon="cube-outline"
+                    tint={theme.accent}
+                  />
                   <View style={s.cardInfo}>
                     <View style={s.cardRow}>
                       <Text style={s.cardName} numberOfLines={1}>{r.name}</Text>
