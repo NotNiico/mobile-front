@@ -7,7 +7,7 @@ import { useTheme } from '../../hooks/useTheme';
 import { reservationsApi } from '../../api/reservations';
 import { checkinsApi } from '../../api/checkins';
 import { formatDateTime, formatRange } from '../../utils/dates';
-import { statusColor } from '../../utils/reservationStatus';
+import { displayStatus, statusColor } from '../../utils/reservationStatus';
 import { alpha } from '../../theme';
 import { common } from '../../theme/commonStyles';
 import AppText from '../../components/AppText';
@@ -165,7 +165,7 @@ export default function ReservationDetailScreen() {
               {r.type === 'Space' ? 'Espacio' : `Recurso · Cantidad: ${r.quantity ?? 1}`}
             </AppText>
           </View>
-          <StatusBadge status={r.status} />
+          <StatusBadge status={displayStatus(r)} />
         </View>
 
         {/* Datos */}

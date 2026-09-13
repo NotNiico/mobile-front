@@ -7,7 +7,7 @@ import { useTheme } from '../../hooks/useTheme';
 import { useFetchOnFocus } from '../../hooks/useFetch';
 import { reservationsApi } from '../../api/reservations';
 import { formatRange } from '../../utils/dates';
-import { STATUS_LABELS, statusColor } from '../../utils/reservationStatus';
+import { STATUS_LABELS, displayStatus, statusColor } from '../../utils/reservationStatus';
 import { common } from '../../theme/commonStyles';
 import AppText from '../../components/AppText';
 import Button from '../../components/Button';
@@ -93,7 +93,8 @@ export default function MyReservationsScreen() {
 
         <View style={[s.ph, { gap: 12 }]}>
           {items.map((r) => {
-            const tone = statusColor(r.status, theme);
+            const status = displayStatus(r);
+            const tone = statusColor(status, theme);
             return (
               <Card key={r.id} accent={tone} onPress={() => openDetail(r)} style={{ gap: 10 }}>
                 <View style={s.cardTop}>
@@ -107,13 +108,13 @@ export default function MyReservationsScreen() {
                     </AppText>
                   </View>
                   <AppText variant="caption" weight="bold" color={tone}>
-                    {STATUS_LABELS[r.status]}
+                    {STATUS_LABELS[status]}
                   </AppText>
                 </View>
 
                 {activeTab === 'upcoming' && (
                   <View style={s.actions}>
-                    {r.status === 'Confirmed' && (
+                    {r.status === 'Confirmed' && r.hasCheckin && (
                       <Button title="Ver QR ›" variant="outline" size="sm" onPress={() => openDetail(r)} />
                     )}
                     <Button title="Cancelar" variant="danger" size="sm" onPress={() => handleCancel(r)} />

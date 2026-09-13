@@ -10,7 +10,7 @@ import { reservationsApi } from '../../api/reservations';
 import { spacesApi } from '../../api/spaces';
 import { resourcesApi } from '../../api/resources';
 import { formatRange } from '../../utils/dates';
-import { STATUS_LABELS, statusColor } from '../../utils/reservationStatus';
+import { STATUS_LABELS, displayStatus, statusColor } from '../../utils/reservationStatus';
 import { alpha } from '../../theme';
 import { common } from '../../theme/commonStyles';
 import AppText from '../../components/AppText';
@@ -95,15 +95,20 @@ export default function HomeScreen() {
         {/* Reserva activa */}
         {active && (
           <View style={common.section}>
-            <Card accent={statusColor(active.status, theme)} style={{ gap: 6 }}>
-              <StatusBadge status={active.status} />
+            <Card accent={statusColor(displayStatus(active), theme)} style={{ gap: 6 }}>
+              <StatusBadge status={displayStatus(active)} />
               <AppText variant="h3">{active.targetName}</AppText>
               <AppText variant="bodySm" color="textSecondary">
                 {active.purpose || (active.type === 'Space' ? 'Espacio' : 'Recurso')}
               </AppText>
               <View style={[common.rowBetween, { marginTop: 4 }]}>
                 <AppText variant="bodySm" color="textSecondary">{formatRange(active.startTime, active.endTime)}</AppText>
-                <Button title="Ver QR ›" variant="outline" size="sm" onPress={() => goToDetail(active)} />
+                <Button
+                  title={active.hasCheckin ? 'Ver QR ›' : 'Ver detalle ›'}
+                  variant="outline"
+                  size="sm"
+                  onPress={() => goToDetail(active)}
+                />
               </View>
             </Card>
           </View>
@@ -139,17 +144,20 @@ export default function HomeScreen() {
         <View style={common.section}>
           <SectionTitle>Próximos</SectionTitle>
           <View style={{ gap: 8 }}>
-            {upcoming.map((r) => (
-              <Card key={r.id} accent={statusColor(r.status, theme)} onPress={() => goToDetail(r)} style={common.rowBetween}>
-                <View style={s.upcomingLeft}>
-                  <AppText weight="medium">{r.targetName}</AppText>
-                  <AppText variant="label" weight="regular" color="textSecondary">{formatRange(r.startTime, r.endTime)}</AppText>
-                </View>
-                <AppText variant="label" weight="semibold" color={statusColor(r.status, theme)}>
-                  {STATUS_LABELS[r.status]}
-                </AppText>
-              </Card>
-            ))}
+            {upcoming.map((r) => {
+              const status = displayStatus(r);
+              return (
+                <Card key={r.id} accent={statusColor(status, theme)} onPress={() => goToDetail(r)} style={common.rowBetween}>
+                  <View style={s.upcomingLeft}>
+                    <AppText weight="medium">{r.targetName}</AppText>
+                    <AppText variant="label" weight="regular" color="textSecondary">{formatRange(r.startTime, r.endTime)}</AppText>
+                  </View>
+                  <AppText variant="label" weight="semibold" color={statusColor(status, theme)}>
+                    {STATUS_LABELS[status]}
+                  </AppText>
+                </Card>
+              );
+            })}
           </View>
           {!reservations.loading && upcoming.length === 0 && (
             <AppText variant="label" weight="regular" color="textSecondary" style={{ paddingVertical: 8 }}>
