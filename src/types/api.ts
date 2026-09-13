@@ -79,7 +79,7 @@ export interface ResourceAvailability {
   busySlots: BusySlot[];
 }
 
-export type ReservationStatus = 'Pending' | 'Confirmed' | 'Rejected' | 'Cancelled';
+export type ReservationStatus = 'Pending' | 'Confirmed' | 'Rejected' | 'Cancelled' | 'Expired';
 
 export interface Reservation {
   id: number;
