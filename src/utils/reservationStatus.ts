@@ -12,9 +12,8 @@ export const STATUS_LABELS: Record<DisplayStatus, string> = {
 };
 
 export function displayStatus(r: Pick<Reservation, 'status' | 'endTime'>): DisplayStatus {
-  return r.status === 'Confirmed' && new Date(r.endTime).getTime() < Date.now()
-    ? 'Completed'
-    : r.status;
+  const active = r.status === 'Confirmed' || r.status === 'Pending';
+  return active && new Date(r.endTime).getTime() < Date.now() ? 'Completed' : r.status;
 }
 
 export function statusColor(status: DisplayStatus, theme: Theme): string {

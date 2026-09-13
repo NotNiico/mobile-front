@@ -89,11 +89,13 @@ export default function ReservationDetailScreen() {
   useEffect(() => { load(); }, [load]);
 
   // Polling cada 30s mientras la reserva esté pendiente de aprobación
+  const awaitingApproval = reservation !== null && displayStatus(reservation) === 'Pending';
+
   useEffect(() => {
-    if (reservation?.status !== 'Pending') return;
+    if (!awaitingApproval) return;
     const id = setInterval(() => load(true), POLL_INTERVAL);
     return () => clearInterval(id);
-  }, [reservation?.status, load]);
+  }, [awaitingApproval, load]);
 
   const checkinWindowOpen = (r: Reservation) => {
     const now = Date.now();
@@ -150,9 +152,10 @@ export default function ReservationDetailScreen() {
   }
 
   const r = reservation;
+  const ended = new Date(r.endTime).getTime() <= Date.now();
   const alreadyCheckedIn = !!checkin?.checkedInAt;
   const canCheckin = r.status === 'Confirmed' && !alreadyCheckedIn && checkinWindowOpen(r);
-  const canCancel = r.status === 'Pending' || r.status === 'Confirmed';
+  const canCancel = !ended && (r.status === 'Pending' || r.status === 'Confirmed');
 
   return (
     <SafeAreaView style={[common.safe, { backgroundColor: c.background }]} edges={['bottom']}>
@@ -176,7 +179,7 @@ export default function ReservationDetailScreen() {
         </Card>
 
         {/* Estado pendiente: polling */}
-        {r.status === 'Pending' && (
+        {awaitingApproval && (
           <InfoBox tone={c.warning}>
             <ActivityIndicator color={c.warning} />
             <AppText variant="bodySm" color="textSecondary" style={{ flex: 1 }}>
