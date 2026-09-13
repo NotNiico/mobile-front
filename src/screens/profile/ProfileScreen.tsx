@@ -75,7 +75,7 @@ export default function ProfileScreen() {
           </View>
           <AppText variant="h3" weight="bold">{user?.fullName ?? 'Usuario'}</AppText>
           <AppText variant="bodySm" color="textSecondary">{user?.email}</AppText>
-          <Chip label={ROLE_LABELS[user?.role ?? ''] ?? user?.role ?? ''} style={{ marginTop: 4 }} />
+          <Chip label={ROLE_LABELS[user?.role ?? ''] ?? user?.role ?? ''} style={s.roleChip} />
         </View>
 
         {/* Sección de datos */}
@@ -83,7 +83,7 @@ export default function ProfileScreen() {
           <Card padded={false}>
             <SettingsRow label="Editar perfil" value={user?.fullName} onPress={() => setEditOpen(true)} />
             <SettingsRow label="Cambiar contraseña" value="••••••••" onPress={() => setPwdOpen(true)} />
-            <SettingsRow label="Organización" value={`ID: ${user?.organizationId ?? '-'}`} last />
+            <SettingsRow label="Organización" value={user?.organizationName ?? '-'} last />
           </Card>
         </View>
 
@@ -126,6 +126,7 @@ const s = StyleSheet.create({
     width: 88, height: 88, borderRadius: 44,
     alignItems: 'center', justifyContent: 'center', marginBottom: 6,
   },
+  roleChip: { alignSelf: 'center', marginTop: 4 },
 
   ph: { paddingHorizontal: 24, marginBottom: 16 },
   sectionHeader: { marginBottom: 8 },

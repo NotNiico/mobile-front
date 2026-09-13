@@ -14,6 +14,7 @@ export interface UserProfile {
   email: string;
   role: 'Empleado' | 'EmpleadoExterno' | 'Administrador';
   organizationId: number;
+  organizationName: string | null;
   isActive: boolean;
   mustChangePassword: boolean;
   invitationPending: boolean;
