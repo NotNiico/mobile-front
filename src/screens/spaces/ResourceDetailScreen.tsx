@@ -189,13 +189,17 @@ export default function ResourceDetailScreen() {
         confirmed
           ? 'Tu reserva fue confirmada.'
           : 'Tu reserva quedó pendiente de aprobación del administrador.',
-        [{
-          text: 'Ver mis reservas',
-          onPress: () => navigation.navigate('ReservationsTab', {
-            screen: 'ReservationDetail',
-            params: { reservationId: data.id },
-          }),
-        }],
+        [
+          { text: 'Cerrar', style: 'cancel' },
+          {
+            text: 'Ver mis reservas',
+            onPress: () => navigation.navigate('ReservationsTab', {
+              screen: 'ReservationDetail',
+              params: { reservationId: data.id },
+            }),
+          },
+        ],
+        { cancelable: true },
       );
     } catch (e: any) {
       Alert.alert('No se pudo reservar', e?.response?.data?.message ?? 'Intentá de nuevo.');
