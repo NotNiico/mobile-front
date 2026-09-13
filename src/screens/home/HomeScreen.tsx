@@ -19,6 +19,7 @@ import Card from '../../components/Card';
 import QueryState from '../../components/QueryState';
 import SectionTitle from '../../components/SectionTitle';
 import StatusBadge from '../../components/StatusBadge';
+import type { ExploreTab } from '../../navigation/MainTabs';
 import type { PaginatedReservations, Reservation, Space, Resource } from '../../types/api';
 
 export default function HomeScreen() {
@@ -58,6 +59,9 @@ export default function HomeScreen() {
       screen: 'ReservationDetail',
       params: { reservationId: r.id },
     });
+
+  const goToExplore = (tab: ExploreTab) =>
+    navigation.navigate('SpacesTab', { screen: 'SpacesList', params: { tab } });
 
   const refreshing = reservations.loading && !!reservations.data;
   const availableSpaces = (spaces.data ?? []).filter((sp) => sp.isActive).length;
@@ -109,7 +113,7 @@ export default function HomeScreen() {
         <View style={common.section}>
           <SectionTitle>Acceso rápido</SectionTitle>
           <View style={s.quickRow}>
-            <Card style={s.quickCard} onPress={() => navigation.navigate('SpacesTab')}>
+            <Card style={s.quickCard} onPress={() => goToExplore('spaces')}>
               <View style={[s.quickIcon, { backgroundColor: alpha(theme.colors.primary, 0.1) }]}>
                 <Ionicons name="business-outline" size={22} color={theme.colors.primary} />
               </View>
@@ -119,7 +123,7 @@ export default function HomeScreen() {
               </AppText>
             </Card>
 
-            <Card style={s.quickCard} onPress={() => navigation.navigate('SpacesTab')}>
+            <Card style={s.quickCard} onPress={() => goToExplore('resources')}>
               <View style={[s.quickIcon, { backgroundColor: alpha(theme.colors.secondary, 0.1) }]}>
                 <Ionicons name="cube-outline" size={22} color={theme.colors.secondary} />
               </View>

@@ -16,8 +16,10 @@ export type HomeStackParamList = {
   Home: undefined;
 };
 
+export type ExploreTab = 'spaces' | 'resources';
+
 export type SpacesStackParamList = {
-  SpacesList: undefined;
+  SpacesList: { tab?: ExploreTab } | undefined;
   SpaceDetail: { spaceId: number };
   ResourceDetail: { resourceId: number };
 };

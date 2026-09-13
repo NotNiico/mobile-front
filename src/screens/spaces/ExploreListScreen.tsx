@@ -1,12 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   View, ScrollView, Image, TextInput, StyleSheet, RefreshControl,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { SpacesStackParamList } from '../../navigation/MainTabs';
+import { ExploreTab, SpacesStackParamList } from '../../navigation/MainTabs';
 import { useTheme } from '../../hooks/useTheme';
 import { useFetchOnFocus } from '../../hooks/useFetch';
 import { spacesApi } from '../../api/spaces';
@@ -22,6 +22,7 @@ import SegmentedToggle from '../../components/SegmentedToggle';
 import type { Space, Resource } from '../../types/api';
 
 type Nav = NativeStackNavigationProp<SpacesStackParamList>;
+type ListRoute = RouteProp<SpacesStackParamList, 'SpacesList'>;
 
 function CardThumb({ url, thumbnailUrl, icon, tint }: {
   url?: string | null;
@@ -61,8 +62,15 @@ function spaceFeatures(sp: Space): string {
 export default function ExploreListScreen() {
   const theme = useTheme();
   const navigation = useNavigation<Nav>();
-  const [activeTab, setActiveTab] = useState<'spaces' | 'resources'>('spaces');
+  const requestedTab = useRoute<ListRoute>().params?.tab;
+  const [activeTab, setActiveTab] = useState<ExploreTab>('spaces');
   const [search, setSearch] = useState('');
+
+  useEffect(() => {
+    if (!requestedTab) return;
+    setActiveTab(requestedTab);
+    navigation.setParams({ tab: undefined });
+  }, [requestedTab, navigation]);
 
   const spaces = useFetchOnFocus<Space[]>(() => spacesApi.list(), []);
   const resources = useFetchOnFocus<Resource[]>(() => resourcesApi.list(), []);
