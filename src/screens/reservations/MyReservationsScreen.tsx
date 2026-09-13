@@ -80,7 +80,9 @@ export default function MyReservationsScreen() {
 
       <ScrollView
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={false} onRefresh={refetch} tintColor={theme.colors.primary} />}
+        refreshControl={
+          <RefreshControl refreshing={loading && !!data} onRefresh={refetch} tintColor={theme.colors.primary} />
+        }
       >
         <QueryState
           loading={loading && !data}

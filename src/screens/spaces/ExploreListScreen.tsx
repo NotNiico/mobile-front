@@ -84,6 +84,7 @@ export default function ExploreListScreen() {
 
   const current = activeTab === 'spaces' ? spaces : resources;
   const visibleCount = activeTab === 'spaces' ? filteredSpaces.length : filteredResources.length;
+  const refreshing = current.loading && !!current.data;
 
   const availability = (isActive: boolean) => ({
     tone: isActive ? theme.colors.success : theme.colors.error,
@@ -95,7 +96,7 @@ export default function ExploreListScreen() {
       <ScrollView
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl refreshing={false} onRefresh={current.refetch} tintColor={theme.colors.primary} />
+          <RefreshControl refreshing={refreshing} onRefresh={current.refetch} tintColor={theme.colors.primary} />
         }
       >
         <ScreenHeader title="Explorar" />
