@@ -24,6 +24,16 @@ type DetailRoute = RouteProp<ReservationsStackParamList, 'ReservationDetail'>;
 const POLL_INTERVAL = 30_000;
 const CHECKIN_WINDOW_MS = 15 * 60 * 1000;
 
+const DECISION_ALERTS: Partial<Record<ReservationStatus, { title: string; message: string }>> = {
+  Confirmed: { title: 'Reserva confirmada', message: 'El administrador aprobó tu reserva.' },
+  Rejected: { title: 'Reserva rechazada', message: 'El administrador rechazó tu reserva.' },
+  Cancelled: { title: 'Reserva cancelada', message: 'El administrador canceló tu reserva.' },
+  Expired: {
+    title: 'Solicitud sin respuesta',
+    message: 'La reserva llegó a su horario sin que el administrador la respondiera.',
+  },
+};
+
 function errMsg(e: any, fallback: string) {
   return e?.response?.data?.message ?? fallback;
 }
@@ -60,12 +70,8 @@ export default function ReservationDetailScreen() {
 
       // Avisar si la aprobación cambió de estado mientras hacíamos polling
       if (prevStatus.current === 'Pending' && data.status !== 'Pending') {
-        Alert.alert(
-          data.status === 'Confirmed' ? 'Reserva confirmada' : 'Reserva rechazada',
-          data.status === 'Confirmed'
-            ? 'El administrador aprobó tu reserva.'
-            : 'El administrador rechazó tu reserva.',
-        );
+        const decision = DECISION_ALERTS[data.status];
+        if (decision) Alert.alert(decision.title, decision.message);
       }
       prevStatus.current = data.status;
       setReservation(data);
