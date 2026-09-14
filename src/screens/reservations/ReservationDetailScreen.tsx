@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { View, ScrollView, StyleSheet, ActivityIndicator, Alert } from 'react-native';
+import { View, ScrollView, StyleSheet, ActivityIndicator, Alert, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
@@ -46,6 +46,7 @@ export default function ReservationDetailScreen() {
   const [reservation, setReservation] = useState<Reservation | null>(null);
   const [checkin, setCheckin] = useState<Checkin | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -89,6 +90,15 @@ export default function ReservationDetailScreen() {
   useEffect(() => { load(); }, [load]);
 
   // Polling cada 30s mientras la reserva esté pendiente de aprobación
+  const handleRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await load(true);
+    } finally {
+      setRefreshing(false);
+    }
+  }, [load]);
+
   const awaitingApproval = reservation !== null && displayStatus(reservation) === 'Pending';
 
   useEffect(() => {
@@ -159,7 +169,13 @@ export default function ReservationDetailScreen() {
 
   return (
     <SafeAreaView style={[common.safe, { backgroundColor: c.background }]} edges={['bottom']}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 24, gap: 20 }}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ padding: 24, gap: 20 }}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={c.primary} />
+        }
+      >
         {/* Encabezado */}
         <View style={s.headerRow}>
           <View style={{ flex: 1, marginRight: 12 }}>

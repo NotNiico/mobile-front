@@ -22,6 +22,13 @@ import StatusBadge from '../../components/StatusBadge';
 import type { ExploreTab } from '../../navigation/MainTabs';
 import type { PaginatedReservations, Reservation, Space, Resource } from '../../types/api';
 
+function greetingFor(hour: number): string {
+  if (hour < 6) return 'Buenas noches';
+  if (hour < 12) return 'Buen día';
+  if (hour < 20) return 'Buenas tardes';
+  return 'Buenas noches';
+}
+
 export default function HomeScreen() {
   const theme = useTheme();
   const navigation = useNavigation<any>();
@@ -77,7 +84,7 @@ export default function HomeScreen() {
       >
         {/* Header */}
         <View style={s.header}>
-          <AppText variant="h2">Buen día, {firstName}</AppText>
+          <AppText variant="h2">{greetingFor(new Date().getHours())}, {firstName}</AppText>
           <View style={[s.activeBadge, { backgroundColor: alpha(theme.colors.primary, 0.1) }]}>
             <View style={[s.dot, { backgroundColor: theme.colors.primary }]} />
             <AppText variant="label" color="primary">
