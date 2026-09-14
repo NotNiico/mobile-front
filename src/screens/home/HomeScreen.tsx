@@ -36,7 +36,7 @@ export default function HomeScreen() {
   const firstName = user?.fullName.split(' ')[0] ?? 'Usuario';
 
   const reservations = useFetchOnFocus<PaginatedReservations>(
-    () => reservationsApi.list({ pageSize: 100 }),
+    () => reservationsApi.list({ listType: 'upcoming', pageSize: 10 }),
     [],
   );
   const spaces = useFetchOnFocus<Space[]>(() => spacesApi.list(), []);
@@ -46,17 +46,10 @@ export default function HomeScreen() {
     const items = reservations.data?.items ?? [];
     const now = Date.now();
     const act = items.find((r) =>
-      r.status === 'Confirmed' &&
-      new Date(r.startTime).getTime() <= now &&
-      new Date(r.endTime).getTime() >= now,
+      r.status === 'Confirmed' && new Date(r.startTime).getTime() <= now,
     ) ?? null;
     const up = items
-      .filter((r) =>
-        (r.status === 'Pending' || r.status === 'Confirmed') &&
-        new Date(r.startTime).getTime() > now &&
-        r.id !== act?.id,
-      )
-      .sort((a, b) => +new Date(a.startTime) - +new Date(b.startTime))
+      .filter((r) => new Date(r.startTime).getTime() > now)
       .slice(0, 5);
     return { active: act, upcoming: up };
   }, [reservations.data]);

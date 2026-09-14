@@ -1,8 +1,11 @@
 import { client } from './client';
 import type { Reservation, PaginatedReservations, CreateReservationBody, ReservationStatus } from '../types/api';
 
+export type ReservationListType = 'upcoming' | 'history';
+
 interface ListParams {
   status?: ReservationStatus;
+  listType?: ReservationListType;
   from?: string;
   to?: string;
   type?: 1 | 2;

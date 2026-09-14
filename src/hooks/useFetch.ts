@@ -9,7 +9,7 @@ export interface FetchState<T> {
   refetch: () => Promise<void>;
 }
 
-function getErrorMessage(e: any): string {
+export function getErrorMessage(e: any): string {
   return e?.response?.data?.message ?? 'No se pudo cargar la información. Intentá de nuevo.';
 }
 

@@ -1,11 +1,11 @@
-import { useMemo, useState } from 'react';
-import { View, FlatList, StyleSheet, RefreshControl, Alert } from 'react-native';
+import { useState } from 'react';
+import { View, FlatList, StyleSheet, RefreshControl, Alert, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTheme } from '../../hooks/useTheme';
-import { useFetchOnFocus } from '../../hooks/useFetch';
-import { reservationsApi } from '../../api/reservations';
+import { usePagedList } from '../../hooks/usePagedList';
+import { reservationsApi, type ReservationListType } from '../../api/reservations';
 import { formatRange } from '../../utils/dates';
 import { STATUS_LABELS, displayStatus, statusColor } from '../../utils/reservationStatus';
 import { common } from '../../theme/commonStyles';
@@ -16,34 +16,22 @@ import QueryState from '../../components/QueryState';
 import ScreenHeader from '../../components/ScreenHeader';
 import SegmentedToggle from '../../components/SegmentedToggle';
 import { ReservationsStackParamList } from '../../navigation/MainTabs';
-import type { PaginatedReservations, Reservation } from '../../types/api';
+import type { Reservation } from '../../types/api';
 
 type Nav = NativeStackNavigationProp<ReservationsStackParamList>;
-type Tab = 'upcoming' | 'history';
 
-function isUpcoming(r: Reservation): boolean {
-  const active = r.status === 'Pending' || r.status === 'Confirmed';
-  return active && new Date(r.endTime).getTime() >= Date.now();
-}
+const PAGE_SIZE = 20;
 
 export default function MyReservationsScreen() {
   const theme = useTheme();
   const navigation = useNavigation<Nav>();
-  const [activeTab, setActiveTab] = useState<Tab>('upcoming');
+  const [activeTab, setActiveTab] = useState<ReservationListType>('upcoming');
 
-  const { data, loading, error, refetch } = useFetchOnFocus<PaginatedReservations>(
-    () => reservationsApi.list({ pageSize: 100 }),
-    [],
+  const list = usePagedList<Reservation>(
+    (page) => reservationsApi.list({ listType: activeTab, page, pageSize: PAGE_SIZE }),
+    [activeTab],
   );
-
-  const { upcoming, history } = useMemo(() => {
-    const items = data?.items ?? [];
-    const up = items.filter(isUpcoming).sort((a, b) => +new Date(a.startTime) - +new Date(b.startTime));
-    const hist = items.filter((r) => !isUpcoming(r)).sort((a, b) => +new Date(b.startTime) - +new Date(a.startTime));
-    return { upcoming: up, history: hist };
-  }, [data]);
-
-  const items = activeTab === 'upcoming' ? upcoming : history;
+  const { items, loaded, loading, loadingMore, error, refetch, loadMore } = list;
 
   const handleCancel = (r: Reservation) => {
     Alert.alert('Cancelar reserva', `¿Querés cancelar la reserva de ${r.targetName}?`, [
@@ -115,7 +103,7 @@ export default function MyReservationsScreen() {
         }}
         ListHeaderComponent={
           <QueryState
-            loading={loading && !data}
+            loading={loading && !loaded}
             error={!loading ? error : null}
             onRetry={refetch}
             empty={!loading && !error && items.length === 0
@@ -123,11 +111,16 @@ export default function MyReservationsScreen() {
               : null}
           />
         }
+        ListFooterComponent={
+          loadingMore ? <ActivityIndicator color={theme.colors.primary} style={s.footerSpinner} /> : null
+        }
+        onEndReached={loadMore}
+        onEndReachedThreshold={0.5}
         ItemSeparatorComponent={RowGap}
         contentContainerStyle={s.listContent}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl refreshing={loading && !!data} onRefresh={refetch} tintColor={theme.colors.primary} />
+          <RefreshControl refreshing={loading && loaded} onRefresh={refetch} tintColor={theme.colors.primary} />
         }
       />
     </SafeAreaView>
@@ -143,6 +136,7 @@ const s = StyleSheet.create({
   listContent: { paddingBottom: 16 },
   rowPad: { paddingHorizontal: 24 },
   rowGap: { height: 12 },
+  footerSpinner: { paddingVertical: 16 },
 
   cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   cardLeft: { flex: 1, gap: 4, marginRight: 8 },
