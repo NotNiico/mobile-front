@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { View, ScrollView, StyleSheet, RefreshControl, Alert } from 'react-native';
+import { View, FlatList, StyleSheet, RefreshControl, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -21,7 +21,6 @@ import type { PaginatedReservations, Reservation } from '../../types/api';
 type Nav = NativeStackNavigationProp<ReservationsStackParamList>;
 type Tab = 'upcoming' | 'history';
 
-// Una reserva es "próxima" si sigue vigente (no cancelada/rechazada) y no terminó.
 function isUpcoming(r: Reservation): boolean {
   const active = r.status === 'Pending' || r.status === 'Confirmed';
   return active && new Date(r.endTime).getTime() >= Date.now();
@@ -78,27 +77,15 @@ export default function MyReservationsScreen() {
         />
       </View>
 
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl refreshing={loading && !!data} onRefresh={refetch} tintColor={theme.colors.primary} />
-        }
-      >
-        <QueryState
-          loading={loading && !data}
-          error={!loading ? error : null}
-          onRetry={refetch}
-          empty={!loading && !error && items.length === 0
-            ? (activeTab === 'upcoming' ? 'No tenés reservas próximas.' : 'No hay reservas en tu historial.')
-            : null}
-        />
-
-        <View style={[s.ph, { gap: 12 }]}>
-          {items.map((r) => {
-            const status = displayStatus(r);
-            const tone = statusColor(status, theme);
-            return (
-              <Card key={r.id} accent={tone} onPress={() => openDetail(r)} style={{ gap: 10 }}>
+      <FlatList
+        data={items}
+        keyExtractor={(r) => String(r.id)}
+        renderItem={({ item: r }) => {
+          const status = displayStatus(r);
+          const tone = statusColor(status, theme);
+          return (
+            <View style={s.rowPad}>
+              <Card accent={tone} onPress={() => openDetail(r)} style={{ gap: 10 }}>
                 <View style={s.cardTop}>
                   <View style={s.cardLeft}>
                     <AppText weight="semibold">{r.targetName}</AppText>
@@ -123,18 +110,39 @@ export default function MyReservationsScreen() {
                   </View>
                 )}
               </Card>
-            );
-          })}
-        </View>
-
-        <View style={{ height: 16 }} />
-      </ScrollView>
+            </View>
+          );
+        }}
+        ListHeaderComponent={
+          <QueryState
+            loading={loading && !data}
+            error={!loading ? error : null}
+            onRetry={refetch}
+            empty={!loading && !error && items.length === 0
+              ? (activeTab === 'upcoming' ? 'No tenés reservas próximas.' : 'No hay reservas en tu historial.')
+              : null}
+          />
+        }
+        ItemSeparatorComponent={RowGap}
+        contentContainerStyle={s.listContent}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl refreshing={loading && !!data} onRefresh={refetch} tintColor={theme.colors.primary} />
+        }
+      />
     </SafeAreaView>
   );
 }
 
+function RowGap() {
+  return <View style={s.rowGap} />;
+}
+
 const s = StyleSheet.create({
   ph: { paddingHorizontal: 24, marginBottom: 12 },
+  listContent: { paddingBottom: 16 },
+  rowPad: { paddingHorizontal: 24 },
+  rowGap: { height: 12 },
 
   cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   cardLeft: { flex: 1, gap: 4, marginRight: 8 },

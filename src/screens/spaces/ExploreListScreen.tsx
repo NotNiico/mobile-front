@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
-  View, ScrollView, Image, TextInput, StyleSheet, RefreshControl,
+  View, FlatList, Image, TextInput, StyleSheet, RefreshControl,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -23,6 +23,13 @@ import type { Space, Resource } from '../../types/api';
 
 type Nav = NativeStackNavigationProp<SpacesStackParamList>;
 type ListRoute = RouteProp<SpacesStackParamList, 'SpacesList'>;
+
+type ExploreRow =
+  | { kind: 'space'; item: Space }
+  | { kind: 'resource'; item: Resource };
+
+const matchesSearch = (name: string, search: string) =>
+  name.toLowerCase().includes(search.toLowerCase());
 
 function CardThumb({ url, thumbnailUrl, icon, tint }: {
   url?: string | null;
@@ -75,15 +82,17 @@ export default function ExploreListScreen() {
   const spaces = useFetchOnFocus<Space[]>(() => spacesApi.list(), []);
   const resources = useFetchOnFocus<Resource[]>(() => resourcesApi.list(), []);
 
-  const filteredSpaces = (spaces.data ?? []).filter((sp) =>
-    sp.name.toLowerCase().includes(search.toLowerCase())
-  );
-  const filteredResources = (resources.data ?? []).filter((r) =>
-    r.name.toLowerCase().includes(search.toLowerCase())
-  );
+  const rows = useMemo<ExploreRow[]>(() => (
+    activeTab === 'spaces'
+      ? (spaces.data ?? [])
+          .filter((sp) => matchesSearch(sp.name, search))
+          .map((item) => ({ kind: 'space', item }))
+      : (resources.data ?? [])
+          .filter((r) => matchesSearch(r.name, search))
+          .map((item) => ({ kind: 'resource', item }))
+  ), [activeTab, spaces.data, resources.data, search]);
 
   const current = activeTab === 'spaces' ? spaces : resources;
-  const visibleCount = activeTab === 'spaces' ? filteredSpaces.length : filteredResources.length;
   const refreshing = current.loading && !!current.data;
 
   const availability = (isActive: boolean) => ({
@@ -91,113 +100,130 @@ export default function ExploreListScreen() {
     label: isActive ? 'Disponible' : 'Inactivo',
   });
 
+  const renderRow = ({ item: row }: { item: ExploreRow }) => {
+    const av = availability(row.item.isActive);
+
+    if (row.kind === 'space') {
+      const sp = row.item;
+      return (
+        <View style={s.rowPad}>
+          <Card accent={av.tone} onPress={() => navigation.navigate('SpaceDetail', { spaceId: sp.id })}>
+            <View style={s.cardBody}>
+              <CardThumb
+                url={sp.images?.[0]?.url}
+                thumbnailUrl={sp.images?.[0]?.thumbnailUrl}
+                icon="business-outline"
+                tint={theme.colors.primary}
+              />
+              <View style={s.cardInfo}>
+                <View style={s.cardRow}>
+                  <AppText weight="semibold" numberOfLines={1} style={s.cardName}>{sp.name}</AppText>
+                  <Chip label={av.label} tone={av.tone} />
+                </View>
+                <AppText variant="bodySm" color="textSecondary">
+                  Capacidad: {sp.capacity} persona{sp.capacity !== 1 ? 's' : ''}
+                </AppText>
+                <AppText variant="label" weight="regular" color="textMuted">
+                  {spaceFeatures(sp)}
+                </AppText>
+              </View>
+            </View>
+          </Card>
+        </View>
+      );
+    }
+
+    const r = row.item;
+    return (
+      <View style={s.rowPad}>
+        <Card accent={av.tone} onPress={() => navigation.navigate('ResourceDetail', { resourceId: r.id })}>
+          <View style={s.cardBody}>
+            <CardThumb
+              url={r.imageUrl}
+              thumbnailUrl={r.thumbnailUrl}
+              icon="cube-outline"
+              tint={theme.colors.secondary}
+            />
+            <View style={s.cardInfo}>
+              <View style={s.cardRow}>
+                <AppText weight="semibold" numberOfLines={1} style={s.cardName}>{r.name}</AppText>
+                <Chip label={av.label} tone={av.tone} />
+              </View>
+              <AppText variant="bodySm" color="textSecondary">{r.category}</AppText>
+              <AppText variant="label" weight="regular" color="textMuted">Cantidad total: {r.quantity}</AppText>
+            </View>
+          </View>
+        </Card>
+      </View>
+    );
+  };
+
+  const header = (
+    <>
+      <ScreenHeader title="Explorar" />
+
+      <View style={s.ph}>
+        <SegmentedToggle
+          options={[{ value: 'spaces', label: 'Espacios' }, { value: 'resources', label: 'Recursos' }]}
+          value={activeTab}
+          onChange={setActiveTab}
+          style={s.toggleSpacing}
+        />
+
+        <View style={[s.searchBar, {
+          backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderRadius: theme.radii.md,
+        }]}>
+          <Ionicons name="search-outline" size={18} color={theme.colors.textMuted} />
+          <TextInput
+            style={[s.searchInput, theme.typography.body, { color: theme.colors.text }]}
+            placeholder={activeTab === 'spaces' ? 'Buscar espacios...' : 'Buscar recursos...'}
+            placeholderTextColor={theme.colors.textMuted}
+            value={search}
+            onChangeText={setSearch}
+          />
+        </View>
+      </View>
+
+      <QueryState
+        loading={current.loading && !current.data}
+        error={!current.loading ? current.error : null}
+        onRetry={current.refetch}
+        empty={!current.loading && !current.error && rows.length === 0
+          ? (search ? 'No hay resultados para tu búsqueda.' : 'No hay nada para mostrar.')
+          : null}
+      />
+    </>
+  );
+
   return (
     <SafeAreaView style={[common.safe, { backgroundColor: theme.colors.background }]}>
-      <ScrollView
+      <FlatList
+        data={rows}
+        keyExtractor={(row) => `${row.kind}-${row.item.id}`}
+        renderItem={renderRow}
+        ListHeaderComponent={header}
+        ItemSeparatorComponent={RowGap}
+        contentContainerStyle={s.listContent}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={current.refetch} tintColor={theme.colors.primary} />
         }
-      >
-        <ScreenHeader title="Explorar" />
-
-        <View style={s.ph}>
-          <SegmentedToggle
-            options={[{ value: 'spaces', label: 'Espacios' }, { value: 'resources', label: 'Recursos' }]}
-            value={activeTab}
-            onChange={setActiveTab}
-            style={s.toggleSpacing}
-          />
-
-          {/* Buscador */}
-          <View style={[s.searchBar, {
-            backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderRadius: theme.radii.md,
-          }]}>
-            <Ionicons name="search-outline" size={18} color={theme.colors.textMuted} />
-            <TextInput
-              style={[s.searchInput, theme.typography.body, { color: theme.colors.text }]}
-              placeholder={activeTab === 'spaces' ? 'Buscar espacios...' : 'Buscar recursos...'}
-              placeholderTextColor={theme.colors.textMuted}
-              value={search}
-              onChangeText={setSearch}
-            />
-          </View>
-        </View>
-
-        <QueryState
-          loading={current.loading && !current.data}
-          error={!current.loading ? current.error : null}
-          onRetry={current.refetch}
-          empty={!current.loading && !current.error && visibleCount === 0
-            ? (search ? 'No hay resultados para tu búsqueda.' : 'No hay nada para mostrar.')
-            : null}
-        />
-
-        {/* Lista */}
-        <View style={[s.ph, { gap: 12 }]}>
-          {activeTab === 'spaces'
-            ? filteredSpaces.map((sp) => {
-              const av = availability(sp.isActive);
-              return (
-                <Card key={sp.id} accent={av.tone} onPress={() => navigation.navigate('SpaceDetail', { spaceId: sp.id })}>
-                  <View style={s.cardBody}>
-                    <CardThumb
-                      url={sp.images?.[0]?.url}
-                      thumbnailUrl={sp.images?.[0]?.thumbnailUrl}
-                      icon="business-outline"
-                      tint={theme.colors.primary}
-                    />
-                    <View style={s.cardInfo}>
-                      <View style={s.cardRow}>
-                        <AppText weight="semibold" numberOfLines={1} style={s.cardName}>{sp.name}</AppText>
-                        <Chip label={av.label} tone={av.tone} />
-                      </View>
-                      <AppText variant="bodySm" color="textSecondary">
-                        Capacidad: {sp.capacity} persona{sp.capacity !== 1 ? 's' : ''}
-                      </AppText>
-                      <AppText variant="label" weight="regular" color="textMuted">
-                        {spaceFeatures(sp)}
-                      </AppText>
-                    </View>
-                  </View>
-                </Card>
-              );
-            })
-            : filteredResources.map((r) => {
-              const av = availability(r.isActive);
-              return (
-                <Card key={r.id} accent={av.tone} onPress={() => navigation.navigate('ResourceDetail', { resourceId: r.id })}>
-                  <View style={s.cardBody}>
-                    <CardThumb
-                      url={r.imageUrl}
-                      thumbnailUrl={r.thumbnailUrl}
-                      icon="cube-outline"
-                      tint={theme.colors.secondary}
-                    />
-                    <View style={s.cardInfo}>
-                      <View style={s.cardRow}>
-                        <AppText weight="semibold" numberOfLines={1} style={s.cardName}>{r.name}</AppText>
-                        <Chip label={av.label} tone={av.tone} />
-                      </View>
-                      <AppText variant="bodySm" color="textSecondary">{r.category}</AppText>
-                      <AppText variant="label" weight="regular" color="textMuted">Cantidad total: {r.quantity}</AppText>
-                    </View>
-                  </View>
-                </Card>
-              );
-            })
-          }
-        </View>
-
-        <View style={{ height: 16 }} />
-      </ScrollView>
+      />
     </SafeAreaView>
   );
+}
+
+function RowGap() {
+  return <View style={s.rowGap} />;
 }
 
 const s = StyleSheet.create({
   ph: { paddingHorizontal: 24, marginBottom: 16 },
   toggleSpacing: { marginBottom: 12 },
+  listContent: { paddingBottom: 16 },
+  rowPad: { paddingHorizontal: 24 },
+  rowGap: { height: 12 },
 
   searchBar: {
     flexDirection: 'row', alignItems: 'center', gap: 10,
