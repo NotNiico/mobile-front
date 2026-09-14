@@ -196,6 +196,7 @@ export default function ResourceDetailScreen() {
             onPress: () => navigation.navigate('ReservationsTab', {
               screen: 'ReservationDetail',
               params: { reservationId: data.id },
+              initial: false,
             }),
           },
         ],

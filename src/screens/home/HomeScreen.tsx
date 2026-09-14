@@ -65,6 +65,7 @@ export default function HomeScreen() {
     navigation.navigate('ReservationsTab', {
       screen: 'ReservationDetail',
       params: { reservationId: r.id },
+      initial: false,
     });
 
   const goToExplore = (tab: ExploreTab) =>

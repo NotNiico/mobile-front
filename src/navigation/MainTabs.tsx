@@ -65,7 +65,11 @@ function ReservationsNavigator() {
   return (
     <ReservationsStack.Navigator screenOptions={{ ...stackScreenOptions(theme), headerShown: false }}>
       <ReservationsStack.Screen name="MyReservations" component={MyReservationsScreen} />
-      <ReservationsStack.Screen name="ReservationDetail" component={ReservationDetailScreen} options={{ headerShown: true, title: 'Detalle' }} />
+      <ReservationsStack.Screen
+        name="ReservationDetail"
+        component={ReservationDetailScreen}
+        options={{ headerShown: true, title: 'Detalle', headerBackTitle: 'Volver' }}
+      />
     </ReservationsStack.Navigator>
   );
 }
