@@ -17,6 +17,7 @@ import AppText from '../../components/AppText';
 import Button from '../../components/Button';
 import Card from '../../components/Card';
 import QueryState from '../../components/QueryState';
+import ReservationProgress from '../../components/ReservationProgress';
 import SectionTitle from '../../components/SectionTitle';
 import StatusBadge from '../../components/StatusBadge';
 import type { ExploreTab } from '../../navigation/MainTabs';
@@ -111,6 +112,11 @@ export default function HomeScreen() {
                   onPress={() => goToDetail(active)}
                 />
               </View>
+              <ReservationProgress
+                startTime={active.startTime}
+                endTime={active.endTime}
+                tone={statusColor(displayStatus(active), theme)}
+              />
             </Card>
           </View>
         )}
