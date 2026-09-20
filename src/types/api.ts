@@ -46,6 +46,8 @@ export interface Space {
   isCoworking: boolean;
   requiresApproval: boolean;
   isActive: boolean;
+  minDurationMinutes: number;
+  maxDurationMinutes: number;
   createdAt: string;
   images: SpaceImage[];
   businessHours: BusinessHours[];

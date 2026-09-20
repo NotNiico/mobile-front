@@ -1,7 +1,5 @@
 import { useMemo, useState } from 'react';
-import {
-  View, ScrollView, TouchableOpacity, StyleSheet, Alert, ActivityIndicator,
-} from 'react-native';
+import { View, ScrollView, TouchableOpacity, StyleSheet, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { useTheme } from '../../hooks/useTheme';
@@ -17,11 +15,14 @@ import { Input } from '../../components/Input';
 import QueryState from '../../components/QueryState';
 import SectionTitle from '../../components/SectionTitle';
 import { SpacesStackParamList } from '../../navigation/MainTabs';
-import type { BusinessHours, Space, SpaceAvailability } from '../../types/api';
+import type { Space, SpaceAvailability } from '../../types/api';
+import ReservationPicker, { type SlotOption } from './components/ReservationPicker';
 
 type DetailRoute = RouteProp<SpacesStackParamList, 'SpaceDetail'>;
 
 const DAYS_AHEAD = 60;
+const FALLBACK_MIN_DURATION = 60;
+const FALLBACK_MAX_DURATION = 720;
 
 function pad(n: number) {
   return String(n).padStart(2, '0');
@@ -35,6 +36,21 @@ function todayDateStr() {
   return dateToStr(new Date());
 }
 
+function toMinutes(time: string): number {
+  const [h, m] = time.split(':').map(Number);
+  return h * 60 + m;
+}
+
+function formatMinutes(minutes: number): string {
+  return `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
+}
+
+function formatDuration(minutes: number): string {
+  if (minutes % 60 === 0) return minutes === 60 ? '1 hora' : `${minutes / 60} horas`;
+  if (minutes > 60) return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+  return `${minutes} minutos`;
+}
+
 function buildDates(count: number) {
   const base = new Date();
   return Array.from({ length: count }, (_, i) => {
@@ -44,24 +60,15 @@ function buildDates(count: number) {
       iso: dateToStr(d),
       weekday: d.toLocaleDateString('es-AR', { weekday: 'short' }).replace('.', ''),
       day: d.getDate(),
+      month: d.getMonth() + 1,
       dow: d.getDay(),
     };
   });
 }
 
-function slotHoursFor(day: BusinessHours | undefined): number[] {
-  if (!day || !day.isOpen) return [];
-
-  const [openHour, openMinutes] = day.openTime.split(':').map(Number);
-  const [closeHour] = day.closeTime.split(':').map(Number);
-  const first = openMinutes > 0 ? openHour + 1 : openHour;
-
-  return Array.from({ length: Math.max(0, closeHour - first + 1) }, (_, i) => first + i);
-}
-
-function toServerTime(dateStr: string, hour: number): string {
+function toServerTime(dateStr: string, minutes: number): string {
   const [y, m, d] = dateStr.split('-').map(Number);
-  return new Date(y, m - 1, d, hour, 0, 0).toISOString().slice(0, 19);
+  return new Date(y, m - 1, d, 0, minutes, 0).toISOString().slice(0, 19);
 }
 
 function dayRangeServer(dateStr: string): { from: string; to: string } {
@@ -88,19 +95,28 @@ export default function SpaceDetailScreen() {
 
   const dates = useMemo(() => buildDates(DAYS_AHEAD), []);
   const [pickedDate, setPickedDate] = useState<string | null>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [purpose, setPurpose] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   const space = useFetch<Space>(() => spacesApi.detail(spaceId), [spaceId]);
 
   const schedule = space.data?.businessHours ?? [];
+  const step = space.data?.minDurationMinutes ?? FALLBACK_MIN_DURATION;
+  const maxDuration = space.data?.maxDurationMinutes ?? FALLBACK_MAX_DURATION;
+
   const scheduleFor = (dow: number) => schedule.find((h) => h.dayOfWeek === dow);
   const isClosed = (dow: number) => schedule.length > 0 && !scheduleFor(dow)?.isOpen;
 
   const firstOpen = dates.find((d) => !isClosed(d.dow)) ?? dates[0];
   const dateStr = pickedDate ?? firstOpen.iso;
+  const selectedDate = dates.find((d) => d.iso === dateStr) ?? firstOpen;
+  const dateLabel = `${selectedDate.weekday} ${pad(selectedDate.day)}/${pad(selectedDate.month)}`;
 
-  const selectedDow = dates.find((d) => d.iso === dateStr)?.dow ?? 0;
-  const daySchedule = scheduleFor(selectedDow);
-  const slotHours = slotHoursFor(daySchedule);
+  const daySchedule = scheduleFor(selectedDate.dow);
+  const openMinutes = daySchedule?.isOpen ? toMinutes(daySchedule.openTime) : 0;
+  const closeMinutes = daySchedule?.isOpen ? toMinutes(daySchedule.closeTime) : 0;
+  const dayWindow = closeMinutes - openMinutes;
 
   const isToday = dateStr === todayDateStr();
   const availability = useFetch<SpaceAvailability>(
@@ -111,66 +127,57 @@ export default function SpaceDetailScreen() {
     [spaceId, dateStr],
   );
 
-  const [selectedStart, setSelectedStart] = useState<number | null>(null);
-  const [selectedEnd, setSelectedEnd] = useState<number | null>(null);
-  const [purpose, setPurpose] = useState('');
-  const [submitting, setSubmitting] = useState(false);
+  const busyIntervals = useMemo(() => {
+    const [y, m, d] = dateStr.split('-').map(Number);
+    const dayStart = new Date(y, m - 1, d, 0, 0, 0).getTime();
+    return (availability.data?.busySlots ?? [])
+      .map((slot) => ({
+        start: Math.max(0, (new Date(slot.startTime).getTime() - dayStart) / 60000),
+        end: Math.min(1440, (new Date(slot.endTime).getTime() - dayStart) / 60000),
+      }))
+      .filter((i) => i.end > i.start);
+  }, [availability.data, dateStr]);
 
-  const handleDatePress = (iso: string) => {
-    setPickedDate(iso);
-    setSelectedStart(null);
-    setSelectedEnd(null);
-  };
+  const overlapsBusy = (start: number, end: number) =>
+    busyIntervals.some((i) => start < i.end && end > i.start);
 
-  const busyHours = useMemo(() => {
-    const set = new Set<number>();
-    for (const slot of availability.data?.busySlots ?? []) {
-      const start = new Date(slot.startTime);
-      const end = new Date(slot.endTime);
-      // Si la reserva termina pasado en punto (ej: 11:30), ocupar también esa hora
-      const endHour = end.getMinutes() > 0 ? end.getHours() + 1 : end.getHours();
-      for (let h = start.getHours(); h < endHour; h++) set.add(h);
-    }
-    return set;
-  }, [availability.data]);
-
-  const isPast = (hour: number) => {
+  const isPast = (minutes: number) => {
     if (!isToday) return false;
     const [y, m, d] = dateStr.split('-').map(Number);
-    return new Date(y, m - 1, d, hour, 0, 0).getTime() < Date.now();
+    return new Date(y, m - 1, d, 0, minutes, 0).getTime() < Date.now();
   };
 
-  const handleSlotPress = (hour: number) => {
-    if (busyHours.has(hour) || isPast(hour)) return;
-    if (selectedStart === null || (selectedEnd !== null)) {
-      setSelectedStart(hour);
-      setSelectedEnd(null);
-    } else if (hour > selectedStart) {
-      setSelectedEnd(hour);
-    } else {
-      setSelectedStart(hour);
+  const durationOptions = useMemo(() => {
+    const cap = Math.min(maxDuration, dayWindow);
+    const options: number[] = [];
+    for (let d = step; d <= cap; d += step) options.push(d);
+    return options;
+  }, [step, maxDuration, dayWindow]);
+
+  const slotsFor = (duration: number): SlotOption[] => {
+    const out: SlotOption[] = [];
+    for (let t = openMinutes; t + duration <= closeMinutes; t += step) {
+      if (overlapsBusy(t, t + duration) || isPast(t)) continue;
+      out.push({ start: t, end: t + duration, label: `${formatMinutes(t)} - ${formatMinutes(t + duration)}` });
     }
+    return out;
   };
 
-  const isSelected = (hour: number) =>
-    hour === selectedStart || hour === selectedEnd ||
-    (selectedStart !== null && selectedEnd !== null && hour > selectedStart && hour < selectedEnd);
+  const handleDatePress = (iso: string) => setPickedDate(iso);
 
-  const handleReserve = async () => {
-    if (selectedStart === null || selectedEnd === null) {
-      Alert.alert('Seleccioná un horario', 'Elegí un horario de inicio y uno de fin.');
-      return;
-    }
+  const handleConfirm = async (start: number, duration: number) => {
     setSubmitting(true);
     try {
       const { data } = await reservationsApi.create({
         type: 1,
         targetId: spaceId,
-        startTime: toServerTime(dateStr, selectedStart),
-        endTime: toServerTime(dateStr, selectedEnd),
+        startTime: toServerTime(dateStr, start),
+        endTime: toServerTime(dateStr, start + duration),
         purpose: purpose.trim(),
         quantity: null,
       });
+      setPickerOpen(false);
+      availability.refetch();
       const confirmed = data.status === 'Confirmed';
       Alert.alert(
         confirmed ? 'Reserva confirmada' : 'Reserva enviada',
@@ -211,7 +218,7 @@ export default function SpaceDetailScreen() {
   }
 
   const sp = space.data;
-  const canReserve = selectedStart !== null && selectedEnd !== null;
+  const canOpenPicker = !!daySchedule?.isOpen && durationOptions.length > 0 && !availability.loading;
 
   return (
     <SafeAreaView style={[common.safe, { backgroundColor: c.background }]} edges={['bottom']}>
@@ -223,20 +230,17 @@ export default function SpaceDetailScreen() {
         />
 
         <View style={s.content}>
-          {/* Info del espacio */}
           <AppText variant="h2" style={{ marginBottom: 4 }}>{sp.name}</AppText>
           <AppText color="textSecondary" style={{ marginBottom: 12 }}>
             {sp.type}{sp.description ? ` · ${sp.description}` : ''}
           </AppText>
 
-          {/* Tags de características */}
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.tagsScroll}>
             <View style={s.tagsRow}>
               {spaceFeatures(sp).map((f) => <Chip key={f} label={f} />)}
             </View>
           </ScrollView>
 
-          {/* Selector de fecha */}
           <View style={s.section}>
             <SectionTitle>Seleccioná un día</SectionTitle>
             <ScrollView horizontal showsHorizontalScrollIndicator={false}>
@@ -268,61 +272,18 @@ export default function SpaceDetailScreen() {
                 })}
               </View>
             </ScrollView>
-          </View>
 
-          {/* Selector de horario */}
-          <View style={s.section}>
-            <SectionTitle>Seleccioná un horario</SectionTitle>
-
-            {daySchedule?.isOpen && (
-              <AppText variant="bodySm" color="textSecondary" style={{ marginBottom: 8 }}>
-                Disponible de {daySchedule.openTime} a {daySchedule.closeTime}
+            {daySchedule?.isOpen ? (
+              <AppText variant="bodySm" color="textSecondary" style={{ marginTop: 12 }}>
+                Disponible de {daySchedule.openTime} a {daySchedule.closeTime} · reservas de {formatDuration(step)} a {formatDuration(Math.min(maxDuration, dayWindow))}
+              </AppText>
+            ) : (
+              <AppText variant="bodySm" color="textSecondary" style={{ marginTop: 12 }}>
+                Este espacio no se puede reservar este día.
               </AppText>
             )}
-
-            {availability.loading
-              ? <ActivityIndicator color={c.primary} style={{ alignSelf: 'flex-start' }} />
-              : slotHours.length === 0
-              ? (
-                <AppText variant="bodySm" color="textSecondary">
-                  Este espacio no se puede reservar este día.
-                </AppText>
-              )
-              : (
-                <View style={s.slotsGrid}>
-                  {slotHours.map((h) => {
-                    const disabled = busyHours.has(h) || isPast(h);
-                    const selected = isSelected(h);
-                    return (
-                      <TouchableOpacity
-                        key={h}
-                        style={[
-                          s.slot,
-                          { borderColor: c.border, backgroundColor: c.surface, borderRadius: theme.radii.md },
-                          selected && { backgroundColor: c.primary, borderColor: c.primary },
-                          disabled && { backgroundColor: c.surfaceAlt, opacity: 0.5 },
-                        ]}
-                        onPress={() => handleSlotPress(h)}
-                        disabled={disabled}
-                        activeOpacity={0.8}
-                      >
-                        <AppText
-                          variant="bodySm"
-                          weight={selected ? 'semibold' : 'regular'}
-                          color={selected ? 'onPrimary' : 'text'}
-                          style={disabled && { textDecorationLine: 'line-through' }}
-                        >
-                          {pad(h)}:00
-                        </AppText>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-              )
-            }
           </View>
 
-          {/* Motivo */}
           <View style={s.section}>
             <SectionTitle>Motivo (opcional)</SectionTitle>
             <Input
@@ -334,7 +295,6 @@ export default function SpaceDetailScreen() {
             />
           </View>
 
-          {/* Disclaimer si requiere aprobación */}
           {sp.requiresApproval && (
             <AppText variant="label" weight="regular" color="textMuted" align="center" style={{ marginBottom: 8 }}>
               Sujeto a aprobación del administrador
@@ -343,17 +303,24 @@ export default function SpaceDetailScreen() {
         </View>
       </ScrollView>
 
-      {/* Botón fijo en el fondo */}
       <View style={[s.footer, { backgroundColor: c.background, borderTopColor: c.divider }]}>
         <Button
-          title={canReserve
-            ? `Reservar · ${pad(selectedStart!)}:00 - ${pad(selectedEnd!)}:00`
-            : 'Seleccioná inicio y fin'}
-          onPress={handleReserve}
-          loading={submitting}
-          disabled={!canReserve}
+          title="Reservar este espacio"
+          onPress={() => setPickerOpen(true)}
+          disabled={!canOpenPicker}
         />
       </View>
+
+      <ReservationPicker
+        visible={pickerOpen}
+        dateLabel={dateLabel}
+        durationOptions={durationOptions}
+        formatDuration={formatDuration}
+        slotsFor={slotsFor}
+        submitting={submitting}
+        onCancel={() => setPickerOpen(false)}
+        onConfirm={handleConfirm}
+      />
     </SafeAreaView>
   );
 }
@@ -373,12 +340,6 @@ const s = StyleSheet.create({
   },
   weekday: { textTransform: 'capitalize' },
   disabled: { opacity: 0.35 },
-
-  slotsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  slot: {
-    width: 80, height: 46, borderWidth: 1,
-    alignItems: 'center', justifyContent: 'center',
-  },
 
   footer: { padding: 16, paddingBottom: 24, borderTopWidth: 1 },
 });
