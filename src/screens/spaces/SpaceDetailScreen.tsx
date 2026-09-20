@@ -17,11 +17,10 @@ import { Input } from '../../components/Input';
 import QueryState from '../../components/QueryState';
 import SectionTitle from '../../components/SectionTitle';
 import { SpacesStackParamList } from '../../navigation/MainTabs';
-import type { Space, SpaceAvailability } from '../../types/api';
+import type { BusinessHours, Space, SpaceAvailability } from '../../types/api';
 
 type DetailRoute = RouteProp<SpacesStackParamList, 'SpaceDetail'>;
 
-const SLOT_HOURS = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19];
 const DAYS_AHEAD = 60;
 
 function pad(n: number) {
@@ -41,25 +40,30 @@ function buildDates(count: number) {
   return Array.from({ length: count }, (_, i) => {
     const d = new Date(base);
     d.setDate(base.getDate() + i);
-    const dow = d.getDay();
     return {
       iso: dateToStr(d),
       weekday: d.toLocaleDateString('es-AR', { weekday: 'short' }).replace('.', ''),
       day: d.getDate(),
-      weekend: dow === 0 || dow === 6,
+      dow: d.getDay(),
     };
   });
 }
 
-// El usuario elige horas en su zona local. El backend espera el datetime sin Z
-// e interpreta ese valor como UTC, así que convertimos local -> UTC antes de enviar.
-// Ej: 17:00 local (UTC-3) -> "...T20:00:00".
+function slotHoursFor(day: BusinessHours | undefined): number[] {
+  if (!day || !day.isOpen) return [];
+
+  const [openHour, openMinutes] = day.openTime.split(':').map(Number);
+  const [closeHour] = day.closeTime.split(':').map(Number);
+  const first = openMinutes > 0 ? openHour + 1 : openHour;
+
+  return Array.from({ length: Math.max(0, closeHour - first + 1) }, (_, i) => first + i);
+}
+
 function toServerTime(dateStr: string, hour: number): string {
   const [y, m, d] = dateStr.split('-').map(Number);
   return new Date(y, m - 1, d, hour, 0, 0).toISOString().slice(0, 19);
 }
 
-// Rango UTC que cubre todo el día local seleccionado (para consultar disponibilidad).
 function dayRangeServer(dateStr: string): { from: string; to: string } {
   const [y, m, d] = dateStr.split('-').map(Number);
   return {
@@ -83,10 +87,22 @@ export default function SpaceDetailScreen() {
   const { spaceId } = useRoute<DetailRoute>().params;
 
   const dates = useMemo(() => buildDates(DAYS_AHEAD), []);
-  const [dateStr, setDateStr] = useState((dates.find((d) => !d.weekend) ?? dates[0]).iso);
-  const isToday = dateStr === todayDateStr();
+  const [pickedDate, setPickedDate] = useState<string | null>(null);
 
   const space = useFetch<Space>(() => spacesApi.detail(spaceId), [spaceId]);
+
+  const schedule = space.data?.businessHours ?? [];
+  const scheduleFor = (dow: number) => schedule.find((h) => h.dayOfWeek === dow);
+  const isClosed = (dow: number) => schedule.length > 0 && !scheduleFor(dow)?.isOpen;
+
+  const firstOpen = dates.find((d) => !isClosed(d.dow)) ?? dates[0];
+  const dateStr = pickedDate ?? firstOpen.iso;
+
+  const selectedDow = dates.find((d) => d.iso === dateStr)?.dow ?? 0;
+  const daySchedule = scheduleFor(selectedDow);
+  const slotHours = slotHoursFor(daySchedule);
+
+  const isToday = dateStr === todayDateStr();
   const availability = useFetch<SpaceAvailability>(
     () => {
       const { from, to } = dayRangeServer(dateStr);
@@ -101,7 +117,7 @@ export default function SpaceDetailScreen() {
   const [submitting, setSubmitting] = useState(false);
 
   const handleDatePress = (iso: string) => {
-    setDateStr(iso);
+    setPickedDate(iso);
     setSelectedStart(null);
     setSelectedEnd(null);
   };
@@ -227,6 +243,7 @@ export default function SpaceDetailScreen() {
               <View style={s.datesRow}>
                 {dates.map((d) => {
                   const selected = d.iso === dateStr;
+                  const closed = isClosed(d.dow);
                   return (
                     <TouchableOpacity
                       key={d.iso}
@@ -234,10 +251,10 @@ export default function SpaceDetailScreen() {
                         s.dateChip,
                         { borderColor: c.border, backgroundColor: c.surface, borderRadius: theme.radii.md },
                         selected && { backgroundColor: c.primary, borderColor: c.primary },
-                        d.weekend && s.disabled,
+                        closed && s.disabled,
                       ]}
                       onPress={() => handleDatePress(d.iso)}
-                      disabled={d.weekend}
+                      disabled={closed}
                       activeOpacity={0.8}
                     >
                       <AppText variant="caption" color={selected ? 'onPrimary' : 'textSecondary'} style={s.weekday}>
@@ -257,11 +274,23 @@ export default function SpaceDetailScreen() {
           <View style={s.section}>
             <SectionTitle>Seleccioná un horario</SectionTitle>
 
+            {daySchedule?.isOpen && (
+              <AppText variant="bodySm" color="textSecondary" style={{ marginBottom: 8 }}>
+                Disponible de {daySchedule.openTime} a {daySchedule.closeTime}
+              </AppText>
+            )}
+
             {availability.loading
               ? <ActivityIndicator color={c.primary} style={{ alignSelf: 'flex-start' }} />
+              : slotHours.length === 0
+              ? (
+                <AppText variant="bodySm" color="textSecondary">
+                  Este espacio no se puede reservar este día.
+                </AppText>
+              )
               : (
                 <View style={s.slotsGrid}>
-                  {SLOT_HOURS.map((h) => {
+                  {slotHours.map((h) => {
                     const disabled = busyHours.has(h) || isPast(h);
                     const selected = isSelected(h);
                     return (

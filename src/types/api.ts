@@ -21,6 +21,13 @@ export interface UserProfile {
   createdAt: string;
 }
 
+export interface BusinessHours {
+  dayOfWeek: number;
+  isOpen: boolean;
+  openTime: string;
+  closeTime: string;
+}
+
 export interface SpaceImage {
   id: number;
   url: string;
@@ -41,6 +48,7 @@ export interface Space {
   isActive: boolean;
   createdAt: string;
   images: SpaceImage[];
+  businessHours: BusinessHours[];
 }
 
 export interface Resource {
