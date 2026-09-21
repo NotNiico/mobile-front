@@ -110,10 +110,20 @@ export function busyIntervalsFor(
     .filter((i) => i.end > i.start);
 }
 
-export function usedDuring(intervals: Interval[], start: number, end: number): number {
-  return intervals
-    .filter((i) => start < i.end && end > i.start)
-    .reduce((sum, i) => sum + i.quantity, 0);
+export function peakUsedDuring(intervals: Interval[], start: number, end: number): number {
+  const overlapping = intervals.filter((i) => start < i.end && end > i.start);
+  if (overlapping.length === 0) return 0;
+
+  const instants = new Set<number>([start]);
+  for (const i of overlapping) if (i.start > start) instants.add(i.start);
+
+  let peak = 0;
+  for (const t of instants) {
+    let load = 0;
+    for (const i of overlapping) if (i.start <= t && i.end > t) load += i.quantity;
+    peak = Math.max(peak, load);
+  }
+  return peak;
 }
 
 export function isPastOn(dateStr: string, minutes: number): boolean {
@@ -151,7 +161,7 @@ export function buildSlots(args: {
   for (let t = openMinutes; t + duration <= closeMinutes; t += step) {
     if (isPastOn(dateStr, t)) continue;
 
-    const free = args.totalUnits - usedDuring(intervals, t, t + duration);
+    const free = args.totalUnits - peakUsedDuring(intervals, t, t + duration);
     if (free < args.quantity) continue;
 
     const range = `${formatMinutes(t)} - ${formatMinutes(t + duration)}`;
@@ -170,24 +180,29 @@ export function freeUnitsByDay(
   slots: { startTime: string; endTime: string; quantity: number | null }[],
   totalUnits: number,
 ): Map<string, number> {
-  const used = new Map<string, number>();
-
-  for (const slot of slots) {
-    const start = new Date(slot.startTime);
-    const lastIncl = new Date(new Date(slot.endTime).getTime() - 1);
-    const cursor = new Date(start.getFullYear(), start.getMonth(), start.getDate());
-    const last = new Date(lastIncl.getFullYear(), lastIncl.getMonth(), lastIncl.getDate());
-
-    while (cursor.getTime() <= last.getTime()) {
-      const iso = dateToStr(cursor);
-      used.set(iso, (used.get(iso) ?? 0) + (slot.quantity ?? 1));
-      cursor.setDate(cursor.getDate() + 1);
-    }
-  }
-
   const free = new Map<string, number>();
-  for (const d of dates) free.set(d.iso, totalUnits - (used.get(d.iso) ?? 0));
+  for (const d of dates) {
+    const intervals = busyIntervalsFor(d.iso, slots);
+    free.set(d.iso, totalUnits - peakUsedDuring(intervals, 0, 1440));
+  }
   return free;
+}
+
+export function bestFreeInDay(args: {
+  intervals: Interval[];
+  totalUnits: number;
+  openMinutes: number;
+  closeMinutes: number;
+  step: number;
+}): number {
+  const { intervals, totalUnits, openMinutes, closeMinutes, step } = args;
+  if (step <= 0 || closeMinutes - openMinutes < step) return 0;
+
+  let best = 0;
+  for (let t = openMinutes; t + step <= closeMinutes; t += step) {
+    best = Math.max(best, totalUnits - peakUsedDuring(intervals, t, t + step));
+  }
+  return best;
 }
 
 export function daysBetween(a: string, b: string): number {

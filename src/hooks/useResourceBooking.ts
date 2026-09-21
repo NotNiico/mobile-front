@@ -4,6 +4,7 @@ import { resourcesApi } from '../api/resources';
 import type { Resource, ResourceAvailability } from '../types/api';
 import {
   DAYS_AHEAD,
+  bestFreeInDay,
   buildDates,
   buildDurationOptions,
   buildSlots,
@@ -27,7 +28,7 @@ const FALLBACK_MIN_DURATION = 60;
 const FALLBACK_MAX_DURATION = 720;
 
 export function useResourceBooking(resourceId: number) {
-  const [quantity, setQuantity] = useState(1);
+  const [requestedQuantity, setRequestedQuantity] = useState(1);
   const [pickedDate, setPickedDate] = useState<string | null>(null);
   const [startD, setStartD] = useState<string | null>(null);
   const [endD, setEndD] = useState<string | null>(null);
@@ -58,13 +59,36 @@ export function useResourceBooking(resourceId: number) {
     [dates, slots, totalUnits],
   );
 
-  const dayHasStock = (iso: string) =>
-    iso >= todayDateStr() && (freeByDay.get(iso) ?? totalUnits) >= quantity;
-
   const firstOpen = dates.find((d) => !isClosed(schedule, d.dow)) ?? dates[0];
   const dateStr = pickedDate ?? firstOpen.iso;
   const selectedDate = dates.find((d) => d.iso === dateStr) ?? firstOpen;
   const daySchedule = scheduleFor(schedule, selectedDate.dow);
+
+  const openMinutes = daySchedule?.isOpen ? toMinutes(daySchedule.openTime) : 0;
+  const closeMinutes = daySchedule?.isOpen ? toMinutes(daySchedule.closeTime) : 0;
+  const dayWindow = closeMinutes - openMinutes;
+
+  const intervals = useMemo(() => busyIntervalsFor(dateStr, slots), [dateStr, slots]);
+
+  const today = todayDateStr();
+  const selectableDays = dates.filter((d) => d.iso >= today && !isClosed(schedule, d.dow));
+
+  const maxSelectable = (() => {
+    if (isDaily) {
+      if (startD !== null) {
+        const last = endD ?? startD;
+        const inRange = dates.filter((d) => d.iso >= startD && d.iso <= last);
+        return Math.max(0, Math.min(...inRange.map((d) => freeByDay.get(d.iso) ?? 0)));
+      }
+      return Math.max(0, ...selectableDays.map((d) => freeByDay.get(d.iso) ?? 0));
+    }
+    return bestFreeInDay({ intervals, totalUnits, openMinutes, closeMinutes, step });
+  })();
+
+  const quantity = Math.max(1, Math.min(requestedQuantity, Math.max(1, maxSelectable)));
+
+  const dayHasStock = (iso: string) =>
+    iso >= today && (freeByDay.get(iso) ?? totalUnits) >= quantity;
 
   const days = dates.map((d) => {
     const closed = isClosed(schedule, d.dow);
@@ -79,12 +103,6 @@ export function useResourceBooking(resourceId: number) {
         (startD !== null && endD !== null && d.iso > startD && d.iso < endD),
     };
   });
-
-  const openMinutes = daySchedule?.isOpen ? toMinutes(daySchedule.openTime) : 0;
-  const closeMinutes = daySchedule?.isOpen ? toMinutes(daySchedule.closeTime) : 0;
-  const dayWindow = closeMinutes - openMinutes;
-
-  const intervals = useMemo(() => busyIntervalsFor(dateStr, slots), [dateStr, slots]);
 
   const durationOptions = useMemo(
     () => buildDurationOptions(step, maxDuration, dayWindow),
@@ -104,11 +122,8 @@ export function useResourceBooking(resourceId: number) {
       showUnits: true,
     });
 
-  const changeQuantity = (delta: number) => {
-    setQuantity((q) => Math.max(1, Math.min(totalUnits, q + delta)));
-    setStartD(null);
-    setEndD(null);
-  };
+  const changeQuantity = (delta: number) =>
+    setRequestedQuantity(Math.max(1, Math.min(maxSelectable, quantity + delta)));
 
   const pickDay = (iso: string): string | null => {
     if (startD === null || endD !== null) {
@@ -145,11 +160,21 @@ export function useResourceBooking(resourceId: number) {
     };
   };
 
+  const availableLabel = (() => {
+    if (isDaily) {
+      if (startD !== null) return `${maxSelectable} disponible${maxSelectable !== 1 ? 's' : ''} en el rango`;
+      return `hasta ${maxSelectable} disponible${maxSelectable !== 1 ? 's' : ''} · ${totalUnits} en total`;
+    }
+    return `${maxSelectable} disponible${maxSelectable !== 1 ? 's' : ''} el ${dayLabel(selectedDate)} · ${totalUnits} en total`;
+  })();
+
   return {
     resource,
     isDaily,
     totalUnits,
     quantity,
+    maxSelectable,
+    availableLabel,
     changeQuantity,
     days,
     loadingAvailability: availability.loading,
@@ -166,7 +191,7 @@ export function useResourceBooking(resourceId: number) {
     durationOptions,
     slotsFor,
     canReserveHourly:
-      !!daySchedule?.isOpen && durationOptions.length > 0 && !availability.loading,
+      !!daySchedule?.isOpen && durationOptions.length > 0 && !availability.loading && maxSelectable > 0,
     hourlyServerRange: (start: number, duration: number) => ({
       startTime: toServerTime(dateStr, start),
       endTime: toServerTime(dateStr, start + duration),

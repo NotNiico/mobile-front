@@ -149,9 +149,9 @@ export default function ResourceDetailScreen() {
               <AppText variant="h3" weight="bold" align="center" style={s.qtyValue}>
                 {booking.quantity}
               </AppText>
-              {qtyButton('+', 1, booking.quantity >= booking.totalUnits)}
-              <AppText variant="label" weight="regular" color="textMuted">
-                de {booking.totalUnits} disponibles
+              {qtyButton('+', 1, booking.quantity >= booking.maxSelectable)}
+              <AppText variant="label" weight="regular" color="textMuted" style={{ flex: 1 }}>
+                {booking.availableLabel}
               </AppText>
             </View>
           </View>
