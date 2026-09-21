@@ -53,6 +53,8 @@ export interface Space {
   businessHours: BusinessHours[];
 }
 
+export type BookingMode = 'Hourly' | 'Daily';
+
 export interface Resource {
   id: number;
   name: string;
@@ -63,7 +65,13 @@ export interface Resource {
   thumbnailUrl: string | null;
   requiresApproval: boolean;
   isActive: boolean;
+  bookingMode: BookingMode;
+  minDurationMinutes: number;
+  maxDurationMinutes: number;
+  minDurationDays: number;
+  maxDurationDays: number;
   createdAt: string;
+  businessHours: BusinessHours[];
 }
 
 export interface BusySlot {

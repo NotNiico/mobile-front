@@ -1,12 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import {
   View, ScrollView, TouchableOpacity, StyleSheet, Alert, ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { useTheme } from '../../hooks/useTheme';
-import { useFetch } from '../../hooks/useFetch';
-import { resourcesApi } from '../../api/resources';
+import { useResourceBooking } from '../../hooks/useResourceBooking';
 import { reservationsApi } from '../../api/reservations';
 import { common } from '../../theme/commonStyles';
 import AppText from '../../components/AppText';
@@ -17,172 +16,36 @@ import { Input } from '../../components/Input';
 import QueryState from '../../components/QueryState';
 import SectionTitle from '../../components/SectionTitle';
 import { SpacesStackParamList } from '../../navigation/MainTabs';
-import type { Resource, ResourceAvailability } from '../../types/api';
+import ReservationPicker from './components/ReservationPicker';
 
 type DetailRoute = RouteProp<SpacesStackParamList, 'ResourceDetail'>;
-
-const DAYS_AHEAD = 60;
-// Ventana horaria diaria que ocupa la reserva de un recurso (se reserva por día completo).
-const START_HOUR = 9;
-const END_HOUR = 18;
-
-function pad(n: number) {
-  return String(n).padStart(2, '0');
-}
-
-function dateToStr(d: Date) {
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
-
-function todayDateStr() {
-  return dateToStr(new Date());
-}
-
-function ddmm(iso: string) {
-  const [, m, d] = iso.split('-');
-  return `${d}/${m}`;
-}
-
-// Cantidad de días (inclusive) entre dos fechas YYYY-MM-DD.
-function daysBetween(a: string, b: string) {
-  const [ay, am, ad] = a.split('-').map(Number);
-  const [by, bm, bd] = b.split('-').map(Number);
-  const start = new Date(ay, am - 1, ad).getTime();
-  const end = new Date(by, bm - 1, bd).getTime();
-  return Math.round((end - start) / 86400000) + 1;
-}
-
-function buildDates(count: number) {
-  const base = new Date();
-  return Array.from({ length: count }, (_, i) => {
-    const d = new Date(base);
-    d.setDate(base.getDate() + i);
-    const dow = d.getDay();
-    return {
-      iso: dateToStr(d),
-      weekday: d.toLocaleDateString('es-AR', { weekday: 'short' }).replace('.', ''),
-      day: d.getDate(),
-      weekend: dow === 0 || dow === 6,
-    };
-  });
-}
-
-// El usuario elige en su zona local. El backend espera el datetime sin Z e
-// interpreta ese valor como UTC, así que convertimos local -> UTC antes de enviar.
-function toServerTime(dateStr: string, hour: number): string {
-  const [y, m, d] = dateStr.split('-').map(Number);
-  return new Date(y, m - 1, d, hour, 0, 0).toISOString().slice(0, 19);
-}
-
-// Rango UTC que cubre toda la ventana visible (para una sola consulta de disponibilidad).
-function windowRangeServer(days: number): { from: string; to: string } {
-  const now = new Date();
-  const from = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0);
-  const to = new Date(from);
-  to.setDate(to.getDate() + days);
-  return { from: from.toISOString().slice(0, 19), to: to.toISOString().slice(0, 19) };
-}
 
 export default function ResourceDetailScreen() {
   const theme = useTheme();
   const c = theme.colors;
+  const tone = c.secondary;
   const navigation = useNavigation<any>();
   const { resourceId } = useRoute<DetailRoute>().params;
 
-  const dates = useMemo(() => buildDates(DAYS_AHEAD), []);
+  const booking = useResourceBooking(resourceId);
+  const { resource } = booking;
 
-  const resource = useFetch<Resource>(() => resourcesApi.detail(resourceId), [resourceId]);
-  const availability = useFetch<ResourceAvailability>(
-    () => {
-      const { from, to } = windowRangeServer(DAYS_AHEAD);
-      return resourcesApi.availability(resourceId, from, to);
-    },
-    [resourceId],
-  );
-
-  const totalUnits = availability.data?.totalQuantity ?? resource.data?.quantity ?? 0;
-
-  const [qty, setQty] = useState(1);
-  const [startD, setStartD] = useState<string | null>(null);
-  const [endD, setEndD] = useState<string | null>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [purpose, setPurpose] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  // Unidades libres por día = total - suma de cantidades reservadas que tocan ese día.
-  const freeByDay = useMemo(() => {
-    const used = new Map<string, number>();
-    for (const slot of availability.data?.busySlots ?? []) {
-      const start = new Date(slot.startTime);
-      const lastIncl = new Date(new Date(slot.endTime).getTime() - 1);
-      const cursor = new Date(start.getFullYear(), start.getMonth(), start.getDate());
-      const last = new Date(lastIncl.getFullYear(), lastIncl.getMonth(), lastIncl.getDate());
-
-      while (cursor.getTime() <= last.getTime()) {
-        const iso = dateToStr(cursor);
-        used.set(iso, (used.get(iso) ?? 0) + (slot.quantity ?? 1));
-        cursor.setDate(cursor.getDate() + 1);
-      }
-    }
-    const free = new Map<string, number>();
-    for (const d of dates) free.set(d.iso, totalUnits - (used.get(d.iso) ?? 0));
-    return free;
-  }, [availability.data, totalUnits, dates]);
-
-  // Stock suficiente ese día (sin importar si es hábil). Vale para días intermedios
-  // del rango, ya que un recurso prestado por varios días se ocupa también el finde.
-  const dayHasStock = (iso: string) =>
-    iso >= todayDateStr() && (freeByDay.get(iso) ?? totalUnits) >= qty;
-
-  // Día elegible como extremo (inicio/fin): además de stock, debe ser hábil.
-  const dayDisabled = (iso: string, weekend: boolean) =>
-    weekend || !dayHasStock(iso);
-
-  const handleDayPress = (iso: string, weekend: boolean) => {
-    if (dayDisabled(iso, weekend)) return;
-    if (startD === null || endD !== null) {
-      setStartD(iso);
-      setEndD(null);
-    } else if (iso > startD) {
-      // Los días intermedios solo necesitan stock; los fines de semana en el medio
-      // son válidos porque el recurso queda reservado durante todo el rango.
-      for (const d of dates) {
-        if (d.iso > startD && d.iso <= iso && !dayHasStock(d.iso)) {
-          Alert.alert('Rango no disponible', 'Algún día del rango no tiene unidades suficientes.');
-          return;
-        }
-      }
-      setEndD(iso);
-    } else {
-      setStartD(iso);
-    }
-  };
-
-  const isInRange = (iso: string) =>
-    iso === startD || iso === endD ||
-    (startD !== null && endD !== null && iso > startD && iso < endD);
-
-  const changeQty = (delta: number) => {
-    setQty((q) => Math.max(1, Math.min(totalUnits, q + delta)));
-    setStartD(null);
-    setEndD(null);
-  };
-
-  const handleReserve = async () => {
-    if (startD === null) {
-      Alert.alert('Seleccioná los días', 'Elegí el día de inicio (y el de fin si es por varios días).');
-      return;
-    }
-    const lastDay = endD ?? startD;
+  const submit = async (range: { startTime: string; endTime: string }) => {
     setSubmitting(true);
     try {
       const { data } = await reservationsApi.create({
         type: 2,
         targetId: resourceId,
-        startTime: toServerTime(startD, START_HOUR),
-        endTime: toServerTime(lastDay, END_HOUR),
+        ...range,
         purpose: purpose.trim(),
-        quantity: qty,
+        quantity: booking.quantity,
       });
+      setPickerOpen(false);
+      booking.refreshAvailability();
       const confirmed = data.status === 'Confirmed';
       Alert.alert(
         confirmed ? 'Reserva confirmada' : 'Reserva enviada',
@@ -209,6 +72,20 @@ export default function ResourceDetailScreen() {
     }
   };
 
+  const handleReserveDaily = () => {
+    const range = booking.dailyServerRange();
+    if (!range) {
+      Alert.alert('Días no disponibles', 'El retiro y la devolución tienen que caer en días habilitados.');
+      return;
+    }
+    submit(range);
+  };
+
+  const handleDayPress = (iso: string) => {
+    const problem = booking.pickDay(iso);
+    if (problem) Alert.alert('Rango no disponible', problem);
+  };
+
   if ((resource.loading && !resource.data) || resource.error || !resource.data) {
     return (
       <SafeAreaView style={[common.safe, { backgroundColor: c.background }]}>
@@ -223,21 +100,15 @@ export default function ResourceDetailScreen() {
   }
 
   const r = resource.data;
-  const tone = c.secondary;
-  const rangeLabel = startD
-    ? endD
-      ? `Del ${ddmm(startD)} al ${ddmm(endD)} · ${daysBetween(startD, endD)} días`
-      : `${ddmm(startD)} · 1 día (tocá otro día para extender)`
-    : 'Tocá un día de inicio';
 
   const qtyButton = (label: string, delta: number, disabled: boolean) => (
     <TouchableOpacity
       style={[
         s.qtyBtn,
         { borderColor: c.border, backgroundColor: c.surface, borderRadius: theme.radii.md },
-        disabled && s.qtyBtnDisabled,
+        disabled && s.disabled,
       ]}
-      onPress={() => changeQty(delta)}
+      onPress={() => booking.changeQuantity(delta)}
       disabled={disabled}
       activeOpacity={0.8}
     >
@@ -255,68 +126,82 @@ export default function ResourceDetailScreen() {
         />
 
         <View style={s.content}>
-          {/* Info del recurso */}
           <AppText variant="h2" style={{ marginBottom: 4 }}>{r.name}</AppText>
           <AppText color="textSecondary" style={{ marginBottom: 12 }}>
             {r.category}{r.description ? ` · ${r.description}` : ''}
           </AppText>
 
-          {/* Tags */}
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.tagsScroll}>
             <View style={s.tagsRow}>
-              {[`Cantidad total: ${totalUnits}`, r.category].map((f) => (
+              {[
+                `Cantidad total: ${booking.totalUnits}`,
+                booking.isDaily ? 'Préstamo por días' : 'Reserva por horas',
+              ].map((f) => (
                 <Chip key={f} label={f} tone={tone} />
               ))}
             </View>
           </ScrollView>
 
-          {/* Selector de cantidad */}
           <View style={s.section}>
             <SectionTitle>Cantidad</SectionTitle>
             <View style={s.qtyRow}>
-              {qtyButton('−', -1, qty <= 1)}
-              <AppText variant="h3" weight="bold" align="center" style={s.qtyValue}>{qty}</AppText>
-              {qtyButton('+', 1, qty >= totalUnits)}
-              <AppText variant="label" weight="regular" color="textMuted">de {totalUnits} disponibles</AppText>
+              {qtyButton('−', -1, booking.quantity <= 1)}
+              <AppText variant="h3" weight="bold" align="center" style={s.qtyValue}>
+                {booking.quantity}
+              </AppText>
+              {qtyButton('+', 1, booking.quantity >= booking.totalUnits)}
+              <AppText variant="label" weight="regular" color="textMuted">
+                de {booking.totalUnits} disponibles
+              </AppText>
             </View>
           </View>
 
-          {/* Selector de días */}
           <View style={s.section}>
-            <SectionTitle>Seleccioná los días</SectionTitle>
-            <AppText variant="bodySm" color="textSecondary" style={s.rangeLabel}>{rangeLabel}</AppText>
+            <SectionTitle>{booking.isDaily ? 'Seleccioná los días' : 'Seleccioná un día'}</SectionTitle>
 
-            {availability.loading
+            {booking.isDaily && (
+              <>
+                <AppText variant="bodySm" color="textSecondary" style={s.rangeLabel}>
+                  {booking.rangeLabel}
+                </AppText>
+                <AppText variant="label" weight="regular" color="textMuted" style={s.rangeLabel}>
+                  {booking.limitsLabel}
+                </AppText>
+              </>
+            )}
+
+            {booking.loadingAvailability
               ? <ActivityIndicator color={tone} style={{ alignSelf: 'flex-start' }} />
               : (
                 <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                   <View style={s.datesRow}>
-                    {dates.map((d) => {
-                      const disabled = dayDisabled(d.iso, d.weekend);
-                      const inRange = isInRange(d.iso);
-                      const free = freeByDay.get(d.iso) ?? totalUnits;
+                    {booking.days.map((d) => {
+                      const active = booking.isDaily ? d.inRange : d.selected;
+                      const disabled = booking.isDaily ? d.disabled : d.closed;
                       return (
                         <TouchableOpacity
                           key={d.iso}
                           style={[
                             s.dateChip,
                             { borderColor: c.border, backgroundColor: c.surface, borderRadius: theme.radii.md },
-                            inRange && { backgroundColor: tone, borderColor: tone },
+                            active && { backgroundColor: tone, borderColor: tone },
                             disabled && s.disabled,
                           ]}
-                          onPress={() => handleDayPress(d.iso, d.weekend)}
+                          onPress={() => (booking.isDaily ? handleDayPress(d.iso) : booking.selectDate(d.iso))}
                           disabled={disabled}
                           activeOpacity={0.8}
                         >
-                          <AppText variant="caption" color={inRange ? 'onPrimary' : 'textSecondary'} style={s.weekday}>
+                          <AppText variant="caption" color={active ? 'onPrimary' : 'textSecondary'} style={s.weekday}>
                             {d.weekday}
                           </AppText>
-                          <AppText variant="h3" weight="bold" color={inRange ? 'onPrimary' : 'text'}>
+                          <AppText variant="h3" weight="bold" color={active ? 'onPrimary' : 'text'}>
                             {d.day}
                           </AppText>
-                          <AppText variant="caption" color={inRange ? 'onPrimary' : 'textMuted'} style={{ fontSize: 10 }}>
-                            {d.weekend ? '—' : free > 0 ? `${free}u` : '0u'}
-                          </AppText>
+                          {booking.isDaily && (
+                            <AppText variant="caption" color={active ? 'onPrimary' : 'textMuted'} style={s.units}>
+                              {d.closed ? '—' : `${d.freeUnits}u`}
+                            </AppText>
+                          )}
                         </TouchableOpacity>
                       );
                     })}
@@ -324,9 +209,14 @@ export default function ResourceDetailScreen() {
                 </ScrollView>
               )
             }
+
+            {!booking.isDaily && (
+              <AppText variant="bodySm" color="textSecondary" style={{ marginTop: 12 }}>
+                {booking.scheduleLabel}
+              </AppText>
+            )}
           </View>
 
-          {/* Motivo */}
           <View style={s.section}>
             <SectionTitle>Motivo (opcional)</SectionTitle>
             <Input
@@ -346,19 +236,39 @@ export default function ResourceDetailScreen() {
         </View>
       </ScrollView>
 
-      {/* Botón fijo en el fondo */}
       <View style={[s.footer, { backgroundColor: c.background, borderTopColor: c.divider }]}>
-        <Button
-          title={startD === null
-            ? 'Seleccioná los días'
-            : endD
-              ? `Reservar ${qty}u · ${ddmm(startD)} → ${ddmm(endD)}`
-              : `Reservar ${qty}u · ${ddmm(startD)}`}
-          onPress={handleReserve}
-          loading={submitting}
-          disabled={startD === null}
-        />
+        {booking.isDaily ? (
+          <Button
+            title={!booking.rangeStarted
+              ? 'Seleccioná los días'
+              : booking.rangeOutOfLimits
+                ? booking.outOfLimitsLabel
+                : booking.summaryLabel}
+            onPress={handleReserveDaily}
+            loading={submitting}
+            disabled={!booking.rangeStarted || booking.rangeOutOfLimits}
+          />
+        ) : (
+          <Button
+            title="Reservar este recurso"
+            onPress={() => setPickerOpen(true)}
+            disabled={!booking.canReserveHourly}
+          />
+        )}
       </View>
+
+      {!booking.isDaily && (
+        <ReservationPicker
+          visible={pickerOpen}
+          dateLabel={booking.dateLabel}
+          durationOptions={booking.durationOptions}
+          formatDuration={booking.formatDuration}
+          slotsFor={booking.slotsFor}
+          submitting={submitting}
+          onCancel={() => setPickerOpen(false)}
+          onConfirm={(start, duration) => submit(booking.hourlyServerRange(start, duration))}
+        />
+      )}
     </SafeAreaView>
   );
 }
@@ -371,21 +281,22 @@ const s = StyleSheet.create({
 
   section: { marginBottom: 24 },
 
-  qtyRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  qtyRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   qtyBtn: {
     width: 44, height: 44, borderWidth: 1,
     alignItems: 'center', justifyContent: 'center',
   },
-  qtyBtnDisabled: { opacity: 0.4 },
-  qtyValue: { minWidth: 24 },
+  qtyValue: { minWidth: 32 },
 
-  rangeLabel: { marginBottom: 12, marginTop: -4 },
+  rangeLabel: { marginBottom: 8 },
+
   datesRow: { flexDirection: 'row', gap: 10 },
   dateChip: {
     width: 56, height: 74, borderWidth: 1,
     alignItems: 'center', justifyContent: 'center', gap: 1,
   },
   weekday: { textTransform: 'capitalize' },
+  units: { fontSize: 10 },
   disabled: { opacity: 0.35 },
 
   footer: { padding: 16, paddingBottom: 24, borderTopWidth: 1 },

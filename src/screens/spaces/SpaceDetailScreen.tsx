@@ -1,10 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { View, ScrollView, TouchableOpacity, StyleSheet, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { useTheme } from '../../hooks/useTheme';
-import { useFetch } from '../../hooks/useFetch';
-import { spacesApi } from '../../api/spaces';
+import { useSpaceBooking } from '../../hooks/useSpaceBooking';
 import { reservationsApi } from '../../api/reservations';
 import { common } from '../../theme/commonStyles';
 import AppText from '../../components/AppText';
@@ -15,69 +14,10 @@ import { Input } from '../../components/Input';
 import QueryState from '../../components/QueryState';
 import SectionTitle from '../../components/SectionTitle';
 import { SpacesStackParamList } from '../../navigation/MainTabs';
-import type { Space, SpaceAvailability } from '../../types/api';
-import ReservationPicker, { type SlotOption } from './components/ReservationPicker';
+import type { Space } from '../../types/api';
+import ReservationPicker from './components/ReservationPicker';
 
 type DetailRoute = RouteProp<SpacesStackParamList, 'SpaceDetail'>;
-
-const DAYS_AHEAD = 60;
-const FALLBACK_MIN_DURATION = 60;
-const FALLBACK_MAX_DURATION = 720;
-
-function pad(n: number) {
-  return String(n).padStart(2, '0');
-}
-
-function dateToStr(d: Date) {
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
-
-function todayDateStr() {
-  return dateToStr(new Date());
-}
-
-function toMinutes(time: string): number {
-  const [h, m] = time.split(':').map(Number);
-  return h * 60 + m;
-}
-
-function formatMinutes(minutes: number): string {
-  return `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
-}
-
-function formatDuration(minutes: number): string {
-  if (minutes % 60 === 0) return minutes === 60 ? '1 hora' : `${minutes / 60} horas`;
-  if (minutes > 60) return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
-  return `${minutes} minutos`;
-}
-
-function buildDates(count: number) {
-  const base = new Date();
-  return Array.from({ length: count }, (_, i) => {
-    const d = new Date(base);
-    d.setDate(base.getDate() + i);
-    return {
-      iso: dateToStr(d),
-      weekday: d.toLocaleDateString('es-AR', { weekday: 'short' }).replace('.', ''),
-      day: d.getDate(),
-      month: d.getMonth() + 1,
-      dow: d.getDay(),
-    };
-  });
-}
-
-function toServerTime(dateStr: string, minutes: number): string {
-  const [y, m, d] = dateStr.split('-').map(Number);
-  return new Date(y, m - 1, d, 0, minutes, 0).toISOString().slice(0, 19);
-}
-
-function dayRangeServer(dateStr: string): { from: string; to: string } {
-  const [y, m, d] = dateStr.split('-').map(Number);
-  return {
-    from: new Date(y, m - 1, d, 0, 0, 0).toISOString().slice(0, 19),
-    to: new Date(y, m - 1, d + 1, 0, 0, 0).toISOString().slice(0, 19),
-  };
-}
 
 function spaceFeatures(sp: Space): string[] {
   const f = [`${sp.capacity} persona${sp.capacity !== 1 ? 's' : ''}`];
@@ -93,77 +33,12 @@ export default function SpaceDetailScreen() {
   const navigation = useNavigation<any>();
   const { spaceId } = useRoute<DetailRoute>().params;
 
-  const dates = useMemo(() => buildDates(DAYS_AHEAD), []);
-  const [pickedDate, setPickedDate] = useState<string | null>(null);
+  const booking = useSpaceBooking(spaceId);
+  const { space } = booking;
+
   const [pickerOpen, setPickerOpen] = useState(false);
   const [purpose, setPurpose] = useState('');
   const [submitting, setSubmitting] = useState(false);
-
-  const space = useFetch<Space>(() => spacesApi.detail(spaceId), [spaceId]);
-
-  const schedule = space.data?.businessHours ?? [];
-  const step = space.data?.minDurationMinutes ?? FALLBACK_MIN_DURATION;
-  const maxDuration = space.data?.maxDurationMinutes ?? FALLBACK_MAX_DURATION;
-
-  const scheduleFor = (dow: number) => schedule.find((h) => h.dayOfWeek === dow);
-  const isClosed = (dow: number) => schedule.length > 0 && !scheduleFor(dow)?.isOpen;
-
-  const firstOpen = dates.find((d) => !isClosed(d.dow)) ?? dates[0];
-  const dateStr = pickedDate ?? firstOpen.iso;
-  const selectedDate = dates.find((d) => d.iso === dateStr) ?? firstOpen;
-  const dateLabel = `${selectedDate.weekday} ${pad(selectedDate.day)}/${pad(selectedDate.month)}`;
-
-  const daySchedule = scheduleFor(selectedDate.dow);
-  const openMinutes = daySchedule?.isOpen ? toMinutes(daySchedule.openTime) : 0;
-  const closeMinutes = daySchedule?.isOpen ? toMinutes(daySchedule.closeTime) : 0;
-  const dayWindow = closeMinutes - openMinutes;
-
-  const isToday = dateStr === todayDateStr();
-  const availability = useFetch<SpaceAvailability>(
-    () => {
-      const { from, to } = dayRangeServer(dateStr);
-      return spacesApi.availability(spaceId, from, to);
-    },
-    [spaceId, dateStr],
-  );
-
-  const busyIntervals = useMemo(() => {
-    const [y, m, d] = dateStr.split('-').map(Number);
-    const dayStart = new Date(y, m - 1, d, 0, 0, 0).getTime();
-    return (availability.data?.busySlots ?? [])
-      .map((slot) => ({
-        start: Math.max(0, (new Date(slot.startTime).getTime() - dayStart) / 60000),
-        end: Math.min(1440, (new Date(slot.endTime).getTime() - dayStart) / 60000),
-      }))
-      .filter((i) => i.end > i.start);
-  }, [availability.data, dateStr]);
-
-  const overlapsBusy = (start: number, end: number) =>
-    busyIntervals.some((i) => start < i.end && end > i.start);
-
-  const isPast = (minutes: number) => {
-    if (!isToday) return false;
-    const [y, m, d] = dateStr.split('-').map(Number);
-    return new Date(y, m - 1, d, 0, minutes, 0).getTime() < Date.now();
-  };
-
-  const durationOptions = useMemo(() => {
-    const cap = Math.min(maxDuration, dayWindow);
-    const options: number[] = [];
-    for (let d = step; d <= cap; d += step) options.push(d);
-    return options;
-  }, [step, maxDuration, dayWindow]);
-
-  const slotsFor = (duration: number): SlotOption[] => {
-    const out: SlotOption[] = [];
-    for (let t = openMinutes; t + duration <= closeMinutes; t += step) {
-      if (overlapsBusy(t, t + duration) || isPast(t)) continue;
-      out.push({ start: t, end: t + duration, label: `${formatMinutes(t)} - ${formatMinutes(t + duration)}` });
-    }
-    return out;
-  };
-
-  const handleDatePress = (iso: string) => setPickedDate(iso);
 
   const handleConfirm = async (start: number, duration: number) => {
     setSubmitting(true);
@@ -171,13 +46,12 @@ export default function SpaceDetailScreen() {
       const { data } = await reservationsApi.create({
         type: 1,
         targetId: spaceId,
-        startTime: toServerTime(dateStr, start),
-        endTime: toServerTime(dateStr, start + duration),
+        ...booking.serverRange(start, duration),
         purpose: purpose.trim(),
         quantity: null,
       });
       setPickerOpen(false);
-      availability.refetch();
+      booking.refreshAvailability();
       const confirmed = data.status === 'Confirmed';
       Alert.alert(
         confirmed ? 'Reserva confirmada' : 'Reserva enviada',
@@ -218,7 +92,6 @@ export default function SpaceDetailScreen() {
   }
 
   const sp = space.data;
-  const canOpenPicker = !!daySchedule?.isOpen && durationOptions.length > 0 && !availability.loading;
 
   return (
     <SafeAreaView style={[common.safe, { backgroundColor: c.background }]} edges={['bottom']}>
@@ -245,9 +118,8 @@ export default function SpaceDetailScreen() {
             <SectionTitle>Seleccioná un día</SectionTitle>
             <ScrollView horizontal showsHorizontalScrollIndicator={false}>
               <View style={s.datesRow}>
-                {dates.map((d) => {
-                  const selected = d.iso === dateStr;
-                  const closed = isClosed(d.dow);
+                {booking.days.map((d) => {
+                  const selected = d.iso === booking.dateStr;
                   return (
                     <TouchableOpacity
                       key={d.iso}
@@ -255,10 +127,10 @@ export default function SpaceDetailScreen() {
                         s.dateChip,
                         { borderColor: c.border, backgroundColor: c.surface, borderRadius: theme.radii.md },
                         selected && { backgroundColor: c.primary, borderColor: c.primary },
-                        closed && s.disabled,
+                        d.closed && s.disabled,
                       ]}
-                      onPress={() => handleDatePress(d.iso)}
-                      disabled={closed}
+                      onPress={() => booking.selectDate(d.iso)}
+                      disabled={d.closed}
                       activeOpacity={0.8}
                     >
                       <AppText variant="caption" color={selected ? 'onPrimary' : 'textSecondary'} style={s.weekday}>
@@ -273,15 +145,9 @@ export default function SpaceDetailScreen() {
               </View>
             </ScrollView>
 
-            {daySchedule?.isOpen ? (
-              <AppText variant="bodySm" color="textSecondary" style={{ marginTop: 12 }}>
-                Disponible de {daySchedule.openTime} a {daySchedule.closeTime} · reservas de {formatDuration(step)} a {formatDuration(Math.min(maxDuration, dayWindow))}
-              </AppText>
-            ) : (
-              <AppText variant="bodySm" color="textSecondary" style={{ marginTop: 12 }}>
-                Este espacio no se puede reservar este día.
-              </AppText>
-            )}
+            <AppText variant="bodySm" color="textSecondary" style={{ marginTop: 12 }}>
+              {booking.scheduleLabel}
+            </AppText>
           </View>
 
           <View style={s.section}>
@@ -307,16 +173,16 @@ export default function SpaceDetailScreen() {
         <Button
           title="Reservar este espacio"
           onPress={() => setPickerOpen(true)}
-          disabled={!canOpenPicker}
+          disabled={!booking.canReserve}
         />
       </View>
 
       <ReservationPicker
         visible={pickerOpen}
-        dateLabel={dateLabel}
-        durationOptions={durationOptions}
-        formatDuration={formatDuration}
-        slotsFor={slotsFor}
+        dateLabel={booking.dateLabel}
+        durationOptions={booking.durationOptions}
+        formatDuration={booking.formatDuration}
+        slotsFor={booking.slotsFor}
         submitting={submitting}
         onCancel={() => setPickerOpen(false)}
         onConfirm={handleConfirm}
