@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Alert } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { usersApi } from '../../../api/users';
-import { authApi } from '../../../api/auth';
 import { STORAGE_KEYS } from '../../../api/client';
 import AppText from '../../../components/AppText';
 import { Input } from '../../../components/Input';
@@ -30,14 +29,10 @@ export default function ChangePasswordModal({ visible, onClose }: { visible: boo
     setSaving(true);
     setError(null);
     try {
-      await usersApi.changePassword({ currentPassword: current, newPassword: next });
+      const { data } = await usersApi.changePassword({ currentPassword: current, newPassword: next });
       // Tras cambiar la contraseña, renovamos los tokens para obtener un JWT actualizado.
-      const refreshToken = await SecureStore.getItemAsync(STORAGE_KEYS.REFRESH_TOKEN);
-      if (refreshToken) {
-        const { data } = await authApi.refresh(refreshToken);
-        await SecureStore.setItemAsync(STORAGE_KEYS.ACCESS_TOKEN, data.token);
-        await SecureStore.setItemAsync(STORAGE_KEYS.REFRESH_TOKEN, data.refreshToken);
-      }
+      await SecureStore.setItemAsync(STORAGE_KEYS.ACCESS_TOKEN, data.token);
+      await SecureStore.setItemAsync(STORAGE_KEYS.REFRESH_TOKEN, data.refreshToken);
       reset();
       onClose();
       Alert.alert('Listo', 'Tu contraseña fue actualizada.');

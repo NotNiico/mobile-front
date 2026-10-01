@@ -1,5 +1,5 @@
 import { client } from './client';
-import type { UserProfile } from '../types/api';
+import type { AuthResponse, UserProfile } from '../types/api';
 
 export const usersApi = {
   me: () =>
@@ -9,5 +9,5 @@ export const usersApi = {
     client.put('/users/me', body),
 
   changePassword: (body: { currentPassword: string; newPassword: string }) =>
-    client.put('/users/me/password', body),
+    client.put<AuthResponse>('/users/me/password', body),
 };

@@ -5,8 +5,8 @@ import { useForm, Controller } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as SecureStore from 'expo-secure-store';
-import { client, STORAGE_KEYS } from '../../api/client';
-import { authApi } from '../../api/auth';
+import { STORAGE_KEYS } from '../../api/client';
+import { usersApi } from '../../api/users';
 import { useAuthStore } from '../../store/authStore';
 import { useTheme } from '../../hooks/useTheme';
 import { common } from '../../theme/commonStyles';
@@ -42,9 +42,7 @@ export default function ForceChangePasswordScreen() {
   const onSubmit = async ({ currentPassword, newPassword }: FormData) => {
     setLoading(true);
     try {
-      await client.put('/users/me/password', { currentPassword, newPassword });
-      const refreshToken = await SecureStore.getItemAsync(STORAGE_KEYS.REFRESH_TOKEN);
-      const { data } = await authApi.refresh(refreshToken!);
+      const { data } = await usersApi.changePassword({ currentPassword, newPassword });
       await SecureStore.setItemAsync(STORAGE_KEYS.ACCESS_TOKEN, data.token);
       await SecureStore.setItemAsync(STORAGE_KEYS.REFRESH_TOKEN, data.refreshToken);
       await setAuthenticated();
