@@ -7,6 +7,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import * as SecureStore from 'expo-secure-store';
 import { STORAGE_KEYS } from '../../api/client';
 import { usersApi } from '../../api/users';
+import { MAX_PASSWORD, MIN_PASSWORD, PASSWORD_LENGTH_HINT } from '../../utils/password';
 import { useAuthStore } from '../../store/authStore';
 import { useTheme } from '../../hooks/useTheme';
 import { common } from '../../theme/commonStyles';
@@ -16,7 +17,7 @@ import { Field, Input } from '../../components/Input';
 
 const schema = z.object({
   currentPassword: z.string().min(1, 'Ingresá tu contraseña temporal'),
-  newPassword: z.string().min(8, 'Mínimo 8 caracteres'),
+  newPassword: z.string().min(MIN_PASSWORD, PASSWORD_LENGTH_HINT).max(MAX_PASSWORD, PASSWORD_LENGTH_HINT),
   confirm: z.string(),
 }).refine((d) => d.newPassword === d.confirm, {
   message: 'Las contraseñas no coinciden',
@@ -26,7 +27,7 @@ type FormData = z.infer<typeof schema>;
 
 const FIELDS = [
   { name: 'currentPassword' as const, label: 'Contraseña temporal', placeholder: 'Tu contraseña del email' },
-  { name: 'newPassword' as const, label: 'Nueva contraseña', placeholder: 'Mínimo 8 caracteres' },
+  { name: 'newPassword' as const, label: 'Nueva contraseña', placeholder: PASSWORD_LENGTH_HINT },
   { name: 'confirm' as const, label: 'Confirmar contraseña', placeholder: 'Repetí la nueva contraseña' },
 ];
 

@@ -3,6 +3,7 @@ import { Alert } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { usersApi } from '../../../api/users';
 import { STORAGE_KEYS } from '../../../api/client';
+import { passwordLengthError, PASSWORD_LENGTH_HINT } from '../../../utils/password';
 import AppText from '../../../components/AppText';
 import { Input } from '../../../components/Input';
 import { FormModal, Field } from './FormModal';
@@ -23,7 +24,8 @@ export default function ChangePasswordModal({ visible, onClose }: { visible: boo
 
   const handleSave = async () => {
     if (!current) return setError('Ingresá tu contraseña actual.');
-    if (next.length < 8) return setError('La nueva contraseña debe tener al menos 8 caracteres.');
+    const lengthError = passwordLengthError(next);
+    if (lengthError) return setError(lengthError);
     if (next !== confirm) return setError('Las contraseñas no coinciden.');
 
     setSaving(true);
@@ -56,7 +58,7 @@ export default function ChangePasswordModal({ visible, onClose }: { visible: boo
         <Input value={current} onChangeText={setCurrent} secureTextEntry placeholder="Tu contraseña actual" />
       </Field>
       <Field label="Nueva contraseña">
-        <Input value={next} onChangeText={setNext} secureTextEntry placeholder="Mínimo 8 caracteres" />
+        <Input value={next} onChangeText={setNext} secureTextEntry placeholder={PASSWORD_LENGTH_HINT} />
       </Field>
       <Field label="Confirmar nueva contraseña">
         <Input value={confirm} onChangeText={setConfirm} secureTextEntry placeholder="Repetí la nueva contraseña" />
