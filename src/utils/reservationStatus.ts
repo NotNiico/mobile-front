@@ -6,17 +6,16 @@ export type DisplayStatus = ReservationStatus | 'Completed';
 export const STATUS_LABELS: Record<DisplayStatus, string> = {
   Confirmed: 'Confirmada',
   Completed: 'Terminada',
-  Expired: 'Terminada',
+  Expired: 'Vencida',
   Pending: 'Pendiente',
   Rejected: 'Rechazada',
   Cancelled: 'Cancelada',
 };
 
-export function displayStatus(r: Pick<Reservation, 'status' | 'endTime'>): DisplayStatus {
-  if (r.status === 'Expired') return 'Completed';
-
-  const active = r.status === 'Confirmed' || r.status === 'Pending';
-  return active && new Date(r.endTime).getTime() < Date.now() ? 'Completed' : r.status;
+export function displayStatus(r: Pick<Reservation, 'status' | 'startTime' | 'endTime'>): DisplayStatus {
+  if (r.status === 'Pending' && new Date(r.startTime).getTime() <= Date.now()) return 'Expired';
+  if (r.status === 'Confirmed' && new Date(r.endTime).getTime() < Date.now()) return 'Completed';
+  return r.status;
 }
 
 export function statusColor(status: DisplayStatus, theme: Theme): string {
