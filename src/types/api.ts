@@ -12,6 +12,7 @@ export interface UserProfile {
   id: number;
   fullName: string;
   email: string;
+  pendingEmail: string | null;
   role: 'Empleado' | 'EmpleadoExterno' | 'Administrador';
   organizationId: number;
   organizationName: string | null;
