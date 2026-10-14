@@ -3,6 +3,7 @@ import { View, TouchableOpacity, StyleSheet, Alert, ScrollView } from 'react-nat
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuthStore } from '../../store/authStore';
+import { usersApi } from '../../api/users';
 import { useTheme } from '../../hooks/useTheme';
 import { common } from '../../theme/commonStyles';
 import AppText from '../../components/AppText';
@@ -63,6 +64,27 @@ export default function ProfileScreen() {
     ]);
   };
 
+  const cancelPendingEmail = async () => {
+    try {
+      await usersApi.cancelEmailChange();
+      await refreshUser();
+    } catch {
+      Alert.alert('No se pudo cancelar el cambio de email', 'Intentá nuevamente en unos minutos.');
+    }
+  };
+
+  const handlePendingEmail = () => {
+    if (!user?.pendingEmail) return;
+    Alert.alert(
+      'Email por confirmar',
+      `Te enviamos un enlace a ${user.pendingEmail} para confirmar el cambio. Hasta que lo abras, seguís ingresando con ${user.email}.`,
+      [
+        { text: 'Cerrar', style: 'cancel' },
+        { text: 'Cancelar cambio', style: 'destructive', onPress: cancelPendingEmail },
+      ],
+    );
+  };
+
   return (
     <SafeAreaView style={[common.safe, { backgroundColor: theme.colors.background }]}>
       <ScrollView showsVerticalScrollIndicator={false}>
@@ -82,6 +104,9 @@ export default function ProfileScreen() {
         <View style={s.ph}>
           <Card padded={false}>
             <SettingsRow label="Editar perfil" value={user?.fullName} onPress={() => setEditOpen(true)} />
+            {user?.pendingEmail && (
+              <SettingsRow label="Email por confirmar" value={user.pendingEmail} onPress={handlePendingEmail} />
+            )}
             <SettingsRow label="Cambiar contraseña" value="••••••••" onPress={() => setPwdOpen(true)} />
             <SettingsRow label="Organización" value={user?.organizationName ?? '-'} last />
           </Card>
