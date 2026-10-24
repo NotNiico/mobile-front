@@ -3,7 +3,7 @@ import type { AuthResponse, UserProfile } from '../types/api';
 
 export const authApi = {
   login: (email: string, password: string) =>
-    client.post<AuthResponse>('/auth/login', { email, password }),
+    client.post<AuthResponse>('/auth/login', { email, password, client: 'mobile' }),
 
   logout: (refreshToken: string) =>
     client.post('/auth/logout', { refreshToken }),
