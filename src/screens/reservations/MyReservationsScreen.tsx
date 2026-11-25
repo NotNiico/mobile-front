@@ -112,7 +112,7 @@ export default function MyReservationsScreen() {
           />
         }
         ListFooterComponent={
-          loadingMore ? <ActivityIndicator color={theme.colors.primary} style={s.footerSpinner} /> : null
+          loadingMore ? <ActivityIndicator color={theme.colors.primary} style={s.footerSpinner} /> : undefined
         }
         onEndReached={loadMore}
         onEndReachedThreshold={0.5}
