@@ -124,10 +124,10 @@ export default function ReservationDetailScreen() {
     setBusy(true);
     try {
       await checkinsApi.doCheckin(checkin.qrToken);
-      Alert.alert('Checkin realizado', 'Tu presencia fue registrada. ✓');
+      Alert.alert('Asistencia confirmada', 'Tu check-in quedó registrado.');
       await load(true);
     } catch (e) {
-      Alert.alert('No se pudo hacer checkin', errMsg(e, 'Intentá de nuevo.'));
+      Alert.alert('No se pudo confirmar la asistencia', errMsg(e, 'Intentá de nuevo.'));
     } finally {
       setBusy(false);
     }
@@ -242,33 +242,27 @@ export default function ReservationDetailScreen() {
           </InfoBox>
         )}
 
-        {/* Checkin / QR solo si la organización tiene el check-in habilitado
+        {/* Checkin solo si la organización tiene el check-in habilitado
             (el backend genera el Checkin al confirmar; si no existe, devuelve 404) */}
         {r.status === 'Confirmed' && checkin && (
           <View style={s.section}>
-            <SectionTitle style={{ marginBottom: 0 }}>Checkin</SectionTitle>
+            <SectionTitle style={{ marginBottom: 0 }}>Check-in</SectionTitle>
 
             {alreadyCheckedIn ? (
               <InfoBox tone={c.success}>
                 <Ionicons name="checkmark-circle" size={22} color={c.success} />
                 <AppText variant="bodySm" color="textSecondary" style={{ flex: 1 }}>
-                  Checkin realizado correctamente.
+                  Asistencia confirmada.
                 </AppText>
               </InfoBox>
             ) : (
               <>
-                {checkin?.qrToken && (
-                  <Card style={s.qrBox}>
-                    <AppText variant="overline" color="textMuted">Código de checkin</AppText>
-                    <AppText weight="semibold" align="center" selectable>{checkin.qrToken}</AppText>
-                    <AppText variant="caption" color="textMuted" align="center">
-                      Mostralo en la entrada o tocá el botón para registrar tu presencia.
-                    </AppText>
-                  </Card>
-                )}
+                <AppText variant="bodySm" color="textSecondary">
+                  Confirmá tu asistencia cuando llegues. Se puede desde 15 minutos antes del inicio y hasta que termine la reserva.
+                </AppText>
 
                 <Button
-                  title="Hacer checkin"
+                  title="Confirmar asistencia"
                   onPress={handleCheckin}
                   loading={busy}
                   disabled={!canCheckin}
@@ -312,5 +306,4 @@ const s = StyleSheet.create({
 
   section: { gap: 12 },
 
-  qrBox: { gap: 6, alignItems: 'center' },
 });

@@ -106,7 +106,7 @@ export default function HomeScreen() {
               <View style={[common.rowBetween, { marginTop: 4 }]}>
                 <AppText variant="bodySm" color="textSecondary">{formatRange(active.startTime, active.endTime)}</AppText>
                 <Button
-                  title={active.hasCheckin ? 'Ver QR ›' : 'Ver detalle ›'}
+                  title={active.hasCheckin ? 'Hacer check-in ›' : 'Ver detalle ›'}
                   variant="outline"
                   size="sm"
                   onPress={() => goToDetail(active)}
