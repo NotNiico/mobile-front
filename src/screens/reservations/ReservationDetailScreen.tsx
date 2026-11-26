@@ -270,7 +270,7 @@ export default function ReservationDetailScreen() {
 
                 {!canCheckin && (
                   <AppText variant="caption" color="textMuted" align="center">
-                    El checkin se habilita desde 15 minutos antes del inicio.
+                    El check-in se habilita desde 15 minutos antes del inicio.
                   </AppText>
                 )}
               </>
