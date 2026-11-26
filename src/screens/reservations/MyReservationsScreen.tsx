@@ -92,7 +92,7 @@ export default function MyReservationsScreen() {
                 {activeTab === 'upcoming' && (
                   <View style={s.actions}>
                     {r.status === 'Confirmed' && r.hasCheckin && (
-                      <Button title="Ver QR ›" variant="outline" size="sm" onPress={() => openDetail(r)} />
+                      <Button title="Check-in ›" variant="outline" size="sm" onPress={() => openDetail(r)} />
                     )}
                     <Button title="Cancelar" variant="danger" size="sm" onPress={() => handleCancel(r)} />
                   </View>
