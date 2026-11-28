@@ -15,7 +15,7 @@ interface ListParams {
 
 export const reservationsApi = {
   list: (params?: ListParams) =>
-    client.get<PaginatedReservations>('/reservations', { params }),
+    client.get<PaginatedReservations>('/reservations', { params: { ...params, mine: true } }),
 
   detail: (id: number) =>
     client.get<Reservation>(`/reservations/${id}`),
