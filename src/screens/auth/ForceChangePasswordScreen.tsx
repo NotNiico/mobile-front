@@ -34,6 +34,7 @@ const FIELDS = [
 export default function ForceChangePasswordScreen() {
   const theme = useTheme();
   const setAuthenticated = useAuthStore((s) => s.completePasswordChange);
+  const logout = useAuthStore((s) => s.logout);
   const [loading, setLoading] = useState(false);
 
   const { control, handleSubmit, formState: { errors } } = useForm<FormData>({
@@ -88,6 +89,7 @@ export default function ForceChangePasswordScreen() {
             onPress={handleSubmit(onSubmit)}
             style={{ marginTop: 8 }}
           />
+          <Button title="Cerrar sesión" variant="outline" disabled={loading} onPress={logout} />
         </View>
       </View>
     </SafeAreaView>
