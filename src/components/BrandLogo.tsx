@@ -1,24 +1,15 @@
-import { StyleSheet } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+import { Image, StyleSheet, View } from 'react-native';
 import { useTheme } from '../hooks/useTheme';
-import AppText from './AppText';
+
+const LOGO = require('../../assets/logo.png');
+const RADIUS_RATIO = 0.2333;
 
 export default function BrandLogo({ size = 72 }: { size?: number }) {
   const theme = useTheme();
+  const shape = { width: size, height: size, borderRadius: size * RADIUS_RATIO };
   return (
-    <LinearGradient
-      colors={theme.gradients.logo}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 1, y: 1 }}
-      style={[s.box, { width: size, height: size, borderRadius: size * 0.28 }, theme.shadows.logo]}
-    >
-      <AppText variant="h1" weight="bold" color="onGradient" style={{ fontSize: size / 2, lineHeight: size / 2 + 6 }}>
-        O
-      </AppText>
-    </LinearGradient>
+    <View style={[shape, theme.shadows.logo]}>
+      <Image source={LOGO} style={shape} accessibilityLabel="Optimeet" />
+    </View>
   );
 }
-
-const s = StyleSheet.create({
-  box: { alignItems: 'center', justifyContent: 'center' },
-});
