@@ -114,6 +114,7 @@ export interface Reservation {
   status: ReservationStatus;
   createdAt: string;
   hasCheckin: boolean;
+  checkedInAt: string | null;
   approvalComments: string | null;
   approvalDecidedAt: string | null;
   approverName: string | null;
