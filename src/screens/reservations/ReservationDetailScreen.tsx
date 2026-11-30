@@ -255,6 +255,10 @@ export default function ReservationDetailScreen() {
                   Asistencia confirmada.
                 </AppText>
               </InfoBox>
+            ) : ended ? (
+              <AppText variant="bodySm" color="textSecondary">
+                La reserva terminó sin que se confirmara la asistencia.
+              </AppText>
             ) : (
               <>
                 <AppText variant="bodySm" color="textSecondary">
