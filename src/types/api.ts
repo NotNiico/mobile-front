@@ -139,7 +139,7 @@ export interface CreateReservationBody {
 export interface Checkin {
   id: number;
   reservationId: number;
-  qrToken: string;
+  code: string;
   checkedInAt: string | null;
   createdAt: string;
 }

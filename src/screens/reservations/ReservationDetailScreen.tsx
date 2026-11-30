@@ -120,10 +120,10 @@ export default function ReservationDetailScreen() {
   };
 
   const handleCheckin = async () => {
-    if (!checkin?.qrToken) return;
+    if (!checkin?.code) return;
     setBusy(true);
     try {
-      await checkinsApi.doCheckin(checkin.qrToken);
+      await checkinsApi.doCheckin(checkin.code);
       Alert.alert('Asistencia confirmada', 'Tu check-in quedó registrado.');
       await load(true);
     } catch (e) {
