@@ -5,6 +5,6 @@ export const checkinsApi = {
   getForReservation: (reservationId: number) =>
     client.get<Checkin>(`/checkins/reservation/${reservationId}`),
 
-  doCheckin: (qrToken: string) =>
-    client.post('/checkins', { qrToken }),
+  doCheckin: (code: string) =>
+    client.post('/checkins', { code }),
 };
