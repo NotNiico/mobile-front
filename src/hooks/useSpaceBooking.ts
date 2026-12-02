@@ -15,7 +15,6 @@ import {
   scheduleFor,
   toMinutes,
   toServerTime,
-  type DateCell,
   type Slot,
 } from '../utils/schedule';
 
@@ -95,6 +94,3 @@ export function useSpaceBooking(spaceId: number) {
     }),
   };
 }
-
-export type SpaceBooking = ReturnType<typeof useSpaceBooking>;
-export type BookingDay = DateCell & { closed: boolean };

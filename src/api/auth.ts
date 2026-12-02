@@ -8,9 +8,6 @@ export const authApi = {
   logout: (refreshToken: string) =>
     client.post('/auth/logout', { refreshToken }),
 
-  refresh: (refreshToken: string) =>
-    client.post<AuthResponse>('/auth/refresh', { refreshToken }),
-
   me: () =>
     client.get<UserProfile>('/auth/me'),
 

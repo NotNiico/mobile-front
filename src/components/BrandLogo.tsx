@@ -1,4 +1,4 @@
-import { Image, StyleSheet, View } from 'react-native';
+import { Image, View } from 'react-native';
 import { useTheme } from '../hooks/useTheme';
 
 const LOGO = require('../../assets/logo.png');

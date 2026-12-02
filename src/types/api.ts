@@ -144,7 +144,3 @@ export interface Checkin {
   checkedInAt: string | null;
   createdAt: string;
 }
-
-export interface ApiError {
-  message: string;
-}

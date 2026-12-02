@@ -212,6 +212,3 @@ export function useResourceBooking(resourceId: number) {
     dailyServerRange,
   };
 }
-
-export type ResourceBooking = ReturnType<typeof useResourceBooking>;
-export type ResourceDay = ResourceBooking['days'][number];
