@@ -16,6 +16,7 @@ import {
   formatDuration,
   freeUnitsByDay,
   isClosed,
+  isPastOn,
   scheduleFor,
   toMinutes,
   toServerTime,
@@ -71,7 +72,10 @@ export function useResourceBooking(resourceId: number) {
   const intervals = useMemo(() => busyIntervalsFor(dateStr, slots), [dateStr, slots]);
 
   const today = todayDateStr();
-  const selectableDays = dates.filter((d) => d.iso >= today && !isClosed(schedule, d.dow));
+  const todaySchedule = scheduleFor(schedule, new Date().getDay());
+  const todayStarted = isDaily && !!todaySchedule?.isOpen && isPastOn(today, toMinutes(todaySchedule.openTime));
+  const bookable = (iso: string) => iso > today || (iso === today && !todayStarted);
+  const selectableDays = dates.filter((d) => bookable(d.iso) && !isClosed(schedule, d.dow));
 
   const maxSelectable = (() => {
     if (isDaily) {
@@ -88,7 +92,7 @@ export function useResourceBooking(resourceId: number) {
   const quantity = Math.max(1, Math.min(requestedQuantity, Math.max(1, maxSelectable)));
 
   const dayHasStock = (iso: string) =>
-    iso >= today && (freeByDay.get(iso) ?? totalUnits) >= quantity;
+    bookable(iso) && (freeByDay.get(iso) ?? totalUnits) >= quantity;
 
   const days = dates.map((d) => {
     const closed = isClosed(schedule, d.dow);
