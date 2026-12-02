@@ -1,10 +1,7 @@
 import { client } from './client';
-import type { AuthResponse, UserProfile } from '../types/api';
+import type { AuthResponse } from '../types/api';
 
 export const usersApi = {
-  me: () =>
-    client.get<UserProfile>('/users/me'),
-
   updateProfile: (body: { fullName: string; email: string; currentPassword?: string }) =>
     client.put<{ message: string; pendingEmail: string | null }>('/users/me', body),
 
