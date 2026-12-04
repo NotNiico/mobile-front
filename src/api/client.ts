@@ -22,6 +22,17 @@ client.interceptors.request.use(async (config) => {
   return config;
 });
 
+let onSessionExpired: (() => void) | null = null;
+
+export function setSessionExpiredHandler(handler: () => void) {
+  onSessionExpired = handler;
+}
+
+async function expireSession() {
+  await clearTokens();
+  onSessionExpired?.();
+}
+
 let isRefreshing = false;
 let failedQueue: Array<{ resolve: (token: string) => void; reject: (err: unknown) => void }> = [];
 
@@ -46,7 +57,7 @@ client.interceptors.response.use(
     }
 
     if (originalRequest.url?.includes('/auth/refresh')) {
-      await clearTokens();
+      await expireSession();
       return Promise.reject(error);
     }
 
@@ -66,7 +77,7 @@ client.interceptors.response.use(
       const refreshToken = await SecureStore.getItemAsync(STORAGE_KEYS.REFRESH_TOKEN);
 
       if (!refreshToken) {
-        await clearTokens();
+        await expireSession();
         return Promise.reject(error);
       }
 
@@ -81,7 +92,7 @@ client.interceptors.response.use(
       return client(originalRequest);
     } catch (refreshError) {
       processQueue(refreshError, null);
-      await clearTokens();
+      await expireSession();
       return Promise.reject(refreshError);
     } finally {
       isRefreshing = false;

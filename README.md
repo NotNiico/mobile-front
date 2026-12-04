@@ -12,7 +12,7 @@ Aplicación móvil (iOS / Android, también web vía Expo) que consume la [API d
 - Listado y detalle de espacios con su disponibilidad.
 - Creación de reservas de espacios y recursos.
 - Listado y detalle de "Mis reservas" con filtros por estado.
-- Check-in mediante QR token (ventana: desde 15 min antes del inicio hasta el fin).
+- Check-in: el empleado confirma su asistencia desde la app (ventana: desde 15 min antes del inicio hasta el fin).
 
 **Lo que la mobile NO hace:** aprobar/rechazar reservas, gestionar usuarios/espacios/recursos ni ver datos de otros empleados u organizaciones (eso es del panel web).
 

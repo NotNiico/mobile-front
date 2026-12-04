@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import * as SecureStore from 'expo-secure-store';
-import { STORAGE_KEYS, clearTokens } from '../api/client';
+import { STORAGE_KEYS, clearTokens, setSessionExpiredHandler } from '../api/client';
 import { authApi } from '../api/auth';
 import type { UserProfile } from '../types/api';
 
@@ -66,7 +66,6 @@ export const useAuthStore = create<AuthState>((set) => ({
         set({ user: profile, isAuthenticated: true, isLoading: false });
       }
     } catch {
-      await clearTokens();
       set({ isLoading: false });
     }
   },
@@ -81,3 +80,7 @@ export const useAuthStore = create<AuthState>((set) => ({
     set({ user: profile });
   },
 }));
+
+setSessionExpiredHandler(() =>
+  useAuthStore.setState({ user: null, isAuthenticated: false, mustChangePassword: false }),
+);

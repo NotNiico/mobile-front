@@ -91,8 +91,8 @@ export default function MyReservationsScreen() {
 
                 {activeTab === 'upcoming' && (
                   <View style={s.actions}>
-                    {r.status === 'Confirmed' && r.hasCheckin && (
-                      <Button title="Ver QR ›" variant="outline" size="sm" onPress={() => openDetail(r)} />
+                    {r.status === 'Confirmed' && r.hasCheckin && !r.checkedInAt && (
+                      <Button title="Check-in ›" variant="outline" size="sm" onPress={() => openDetail(r)} />
                     )}
                     <Button title="Cancelar" variant="danger" size="sm" onPress={() => handleCancel(r)} />
                   </View>
@@ -112,7 +112,7 @@ export default function MyReservationsScreen() {
           />
         }
         ListFooterComponent={
-          loadingMore ? <ActivityIndicator color={theme.colors.primary} style={s.footerSpinner} /> : null
+          loadingMore ? <ActivityIndicator color={theme.colors.primary} style={s.footerSpinner} /> : undefined
         }
         onEndReached={loadMore}
         onEndReachedThreshold={0.5}

@@ -1,17 +1,19 @@
 {
   "expo": {
-    "name": "optimeet-mobile-temp",
-    "slug": "optimeet-mobile-temp",
+    "name": "Optimeet",
+    "slug": "optimeet-mobile",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.optimeet.mobile"
     },
     "android": {
+      "package": "com.optimeet.mobile",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#285943",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -25,6 +27,11 @@
       "expo-secure-store",
       "expo-status-bar",
       "expo-font"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "5402f139-bc5b-439e-9f0c-5f863962aad1"
+      }
+    }
   }
 }

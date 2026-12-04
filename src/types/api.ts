@@ -114,6 +114,7 @@ export interface Reservation {
   status: ReservationStatus;
   createdAt: string;
   hasCheckin: boolean;
+  checkedInAt: string | null;
   approvalComments: string | null;
   approvalDecidedAt: string | null;
   approverName: string | null;
@@ -139,11 +140,7 @@ export interface CreateReservationBody {
 export interface Checkin {
   id: number;
   reservationId: number;
-  qrToken: string;
+  code: string;
   checkedInAt: string | null;
   createdAt: string;
-}
-
-export interface ApiError {
-  message: string;
 }
