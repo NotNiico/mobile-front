@@ -32,5 +32,8 @@ function isSameDay(a: Date, b: Date) {
 }
 
 export function formatRange(start: string, end: string): string {
+  if (!isSameDay(new Date(start), new Date(end))) {
+    return `${formatDateShort(start)} · ${formatTime(start)} — ${formatDateShort(end)} · ${formatTime(end)}`;
+  }
   return `${formatDateShort(start)} · ${formatTime(start)} — ${formatTime(end)}`;
 }

@@ -22,6 +22,7 @@ export default function ForgotPasswordScreen() {
   const navigation = useNavigation();
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
+  const [apiError, setApiError] = useState<string | null>(null);
 
   const { control, handleSubmit, formState: { errors } } = useForm<FormData>({
     resolver: zodResolver(schema),
@@ -29,9 +30,12 @@ export default function ForgotPasswordScreen() {
 
   const onSubmit = async ({ email }: FormData) => {
     setLoading(true);
+    setApiError(null);
     try {
       await authApi.forgotPassword(email);
       setSent(true);
+    } catch (e: any) {
+      setApiError(e.response?.data?.message ?? 'No se pudo enviar la solicitud. Revisá tu conexión e intentá de nuevo.');
     } finally {
       setLoading(false);
     }
@@ -84,6 +88,12 @@ export default function ForgotPasswordScreen() {
               />
             </Field>
 
+            {apiError && (
+              <View style={[s.apiError, { backgroundColor: alpha(theme.colors.error, 0.1), borderRadius: theme.radii.md }]}>
+                <AppText variant="label" color="error" align="center">{apiError}</AppText>
+              </View>
+            )}
+
             <Button
               title="Enviar link"
               variant="gradient"
@@ -104,4 +114,5 @@ const s = StyleSheet.create({
   form: { gap: 16, marginTop: 8 },
   sentBox: { gap: 20, marginTop: 16 },
   sentText: { padding: 16 },
+  apiError: { padding: 12 },
 });
