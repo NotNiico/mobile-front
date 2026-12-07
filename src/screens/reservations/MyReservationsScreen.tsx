@@ -42,6 +42,7 @@ export default function MyReservationsScreen() {
         onPress: async () => {
           try {
             await reservationsApi.cancel(r.id);
+            Alert.alert('Reserva cancelada', 'Tu reserva fue cancelada y el horario quedó libre.');
             refetch();
           } catch (e: any) {
             Alert.alert('Error', e?.response?.data?.message ?? 'No se pudo cancelar.');

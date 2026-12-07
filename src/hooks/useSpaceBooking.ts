@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useFetch } from './useFetch';
+import { useFetch, useFetchOnFocus } from './useFetch';
 import { spacesApi } from '../api/spaces';
 import type { Space, SpaceAvailability } from '../types/api';
 import {
@@ -34,7 +34,7 @@ export function useSpaceBooking(spaceId: number) {
   const dateStr = pickedDate ?? firstOpen.iso;
   const selectedDate = days.find((d) => d.iso === dateStr) ?? firstOpen;
 
-  const availability = useFetch<SpaceAvailability>(
+  const availability = useFetchOnFocus<SpaceAvailability>(
     () => {
       const { from, to } = dayRangeServer(dateStr);
       return spacesApi.availability(spaceId, from, to);

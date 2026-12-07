@@ -145,6 +145,7 @@ export default function ReservationDetailScreen() {
           setBusy(true);
           try {
             await reservationsApi.cancel(reservationId);
+            Alert.alert('Reserva cancelada', 'Tu reserva fue cancelada y el horario quedó libre.');
             navigation.goBack();
           } catch (e) {
             Alert.alert('Error', errMsg(e, 'No se pudo cancelar.'));
