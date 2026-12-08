@@ -68,8 +68,9 @@ export default function ReservationDetailScreen() {
     try {
       const { data } = await reservationsApi.detail(reservationId);
 
-      // Avisar si la aprobación cambió de estado mientras hacíamos polling
-      if (prevStatus.current === 'Pending' && data.status !== 'Pending') {
+      // Avisar si la reserva cambió de estado mientras hacíamos polling
+      const prev = prevStatus.current;
+      if ((prev === 'Pending' && data.status !== 'Pending') || (prev === 'Confirmed' && data.status === 'Cancelled')) {
         const decision = DECISION_ALERTS[data.status];
         if (decision) Alert.alert(decision.title, decision.message);
       }
@@ -95,7 +96,7 @@ export default function ReservationDetailScreen() {
 
   useEffect(() => { load(); }, [load]);
 
-  // Polling cada 30s mientras la reserva esté pendiente de aprobación
+  // Polling cada 30s mientras la reserva esté pendiente de aprobación o confirmada
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
     try {
@@ -106,12 +107,13 @@ export default function ReservationDetailScreen() {
   }, [load]);
 
   const awaitingApproval = reservation !== null && displayStatus(reservation) === 'Pending';
+  const watching = awaitingApproval || (reservation !== null && displayStatus(reservation) === 'Confirmed');
 
   useEffect(() => {
-    if (!awaitingApproval) return;
+    if (!watching) return;
     const id = setInterval(() => load(true), POLL_INTERVAL);
     return () => clearInterval(id);
-  }, [awaitingApproval, load]);
+  }, [watching, load]);
 
   const checkinWindowOpen = (r: Reservation) => {
     const now = Date.now();
@@ -143,6 +145,7 @@ export default function ReservationDetailScreen() {
           setBusy(true);
           try {
             await reservationsApi.cancel(reservationId);
+            Alert.alert('Reserva cancelada', 'Tu reserva fue cancelada y el horario quedó libre.');
             navigation.goBack();
           } catch (e) {
             Alert.alert('Error', errMsg(e, 'No se pudo cancelar.'));
